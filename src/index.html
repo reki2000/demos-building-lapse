@@ -1,2 +1,43 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Construct — 建築タイムラプス 4作品</title><link rel="stylesheet" href="main.css"></head><body><div class="app" id="app"><header class="top"><div class="brand"><small>WORKSITE / 004</small><strong>Construct</strong></div><div class="tabs" role="group" aria-label="建築物選択"><button data-building="tower">石の塔</button><button data-building="house">木骨造住宅</button><button data-building="mill">水車小屋</button><button data-building="cathedral">ゴシック聖堂</button></div><button id="full" class="full" title="全画面表示">⛶ 全画面</button></header><main class="viewport" id="viewport"><iframe id="sim" title="3D建築シミュレーション" allowfullscreen></iframe><div class="loading" id="loading">3Dシミュレーションを初期化中</div></main><footer class="footer"><div class="meta"><strong id="name">ゴシック聖堂</strong><span class="phase" id="phase">施工準備中</span><span id="counter">0 / 0 工程</span><output id="percent">0.0%</output></div><div class="timeline"><input aria-label="施工工程をシーク" id="seek" type="range" min="0" max="1000" value="0"><output id="seekout">0.0%</output></div><div class="controlbar"><button id="play" class="start">❚❚ 一時停止</button><button id="reset">↺ 最初から</button><label for="speed">速度</label><select id="speed"><option value="1">1×</option><option value="8">8×</option><option value="32" selected>32×</option><option value="96">96×</option><option value="256">256×</option></select><label>作業員</label><div class="worker"><button id="minus" aria-label="作業員を減らす">−</button><b id="workers">6</b><button id="plus" aria-label="作業員を増やす">＋</button></div><span class="right">回転：ドラッグ　拡大縮小：ホイール / ピンチ</span></div></footer></div>
-<script src="main.js"></script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Construct — 建築タイムラプス 8作品</title>
+<meta name="description" content="石の塔から超高層ビルまで、8つの建物が建つ工程をWebGLで再生する建築タイムラプス。">
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <h1>Construct</h1>
+    <nav class="tabs" id="tabs" aria-label="建築物の選択"></nav>
+    <button id="full" title="全画面表示">全画面</button>
+  </header>
+  <main class="view" id="view">
+    <canvas id="world" aria-label="建設現場の3D表示"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <section class="info">
+      <h2 id="name"></h2><p id="sub"></p><p id="spec"></p>
+    </section>
+    <section class="now" aria-live="off"><p id="date"></p><ul id="active"></ul></section>
+    <div class="tools">
+      <button id="cut" aria-pressed="false">断面</button><button id="spin" aria-pressed="true">自動回転</button><button id="tags" aria-pressed="true">名札</button><button id="home">視点を戻す</button>
+    </div>
+    <div class="msg" id="msg">読み込み中</div>
+  </main>
+  <footer class="foot">
+    <div class="gantt" id="gantt" hidden></div>
+    <div class="line"><button id="chart" aria-expanded="false" aria-controls="gantt">工程表</button><div class="seekbox"><canvas id="strip"></canvas><input id="seek" type="range" min="0" max="10000" value="0" aria-label="工期の位置"></div><output id="pct">0%</output></div>
+    <div class="bar">
+      <button id="play" class="main">一時停止</button><button id="reset">最初から</button>
+      <button id="prev" title="前の工程へ">前の工程</button><button id="next" title="次の工程へ">次の工程</button>
+      <label>速度 <select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      <span class="crew">人数 <button id="minus" aria-label="人数を減らす">−</button><b id="crew"></b><button id="plus" aria-label="人数を増やす">＋</button></span>
+      <span class="stat" id="stat"></span>
+    </div>
+  </footer>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
