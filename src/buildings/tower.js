@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { SKY, yard, tree } from './common.js';
 const S = Math.sin, C = Math.cos;
 export default () => {
-  const p = new Plan({ id: 'tower', name: '石造りの塔', sub: '中世ヨーロッパの物見塔 · 八角形平面', spec: '高さ 18.3 m · 壁厚 1.5〜1.2 m · 4層', start: '6月着工', size: 24, height: 20, crew: 24, month: 6, days: 10, era: 'old', cam: { yaw: .55, pitch: .3, dist: 54, target: [0, 9, 0] }, env: { ...SKY.temperate, sun: [.62, .62, .5], site: [0, 0, 12, 12], g1: '#5f7a3c', g2: '#8b9455', dirt: '#a08a66' }, cut: [0, 9] });
+  const p = new Plan({ id: 'tower', name: '石造りの塔', sub: '中世ヨーロッパの物見塔 · 八角形平面', spec: '高さ 18.3 m · 壁厚 1.5〜1.2 m · 4層', start: '6月着工', size: 24, height: 20, crew: 24, month: 6, era: 'old', cam: { yaw: .55, pitch: .3, dist: 54, target: [0, 9, 0] }, env: { ...SKY.temperate, sun: [.62, .62, .5], site: [0, 0, 12, 12], g1: '#5f7a3c', g2: '#8b9455', dirt: '#a08a66' }, cut: [0, 9] });
   const R = 4.6, cr = .4, lv = [0, 4.4, 8.4, 12.4, 16.4], T = Math.tan(Math.PI / 8);
   const at = (i, s, r) => { const a = i * Math.PI / 4; return [S(a) * r + C(a) * s, C(a) * r - S(a) * s]; };
   // 壁の一辺 i の石。外周・内周の留めを共有するので角が必ず閉じる。
@@ -38,7 +38,7 @@ export default () => {
     for (let i = 0; i < 16; i++) { const x = -r + (i + .5) * r / 8, e = Math.min(r, r * Math.SQRT2 - Math.abs(x)) - .02, hole = x > .9 && x < 1.95; for (const [a, b] of hole ? [[-e, -1.7], [1.1, e]] : [[-e, e]]) p.box('wood', [x, yf + .03, (a + b) / 2], [r / 8 - .02, .07, b - a], { k: 1 }); }
     p.group({ k: 2, walk: false }, () => { const b = lv[l] + (l ? .07 : 0), n = 14; for (const s of [-.45, .45]) p.beam('wood', [1.42 + s, b, 1], [1.42 + s, yf, -1.7], .08, .22); for (let i = 1; i < n; i++) p.box('wood', [1.42, b + (yf - b) * i / n, 1 - 2.7 * i / n], [.84, .05, .24]); });
     if (l === 3) for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const x = s * r * .52, z = -r + (i + .5) * r / 4, e = Math.min(r, r * Math.SQRT2 - Math.abs(z)) - .03; if (x > 0 && z > -1.8 && z < 1.2) p.box('metal', [(1.98 + e) / 2, yf + .085, z], [e - 1.98, .04, r / 4 - .02], { k: 3, c: '#8d9499' }); else p.box('metal', [s * e / 2, yf + .085, z], [e, .04, r / 4 - .02], { k: 3, c: '#8d9499' }); }
-    if (l === 1) p.phase('winter', '越冬', '霜でモルタルが凍るため石積みを止め、壁の天端を藁と堆肥で覆って春を待つ', 95, { fixed: true, closed: 'snow', crew: .3 }), p.group({ rm: 'wall2', rk: -99, walk: false }, () => { for (let i = 0; i < 8; i++) stone('cloth', i, -R * T, R * T, lv[2] + .08, lv[2] + .3, R + .05, 3.0, { c: '#b99b58' }); });
+    if (l === 1) p.phase('winter', '越冬', '霜でモルタルが凍るため石積みを止め、壁の天端を藁と堆肥で覆って春を待つ', 95, { fixed: true, crew: .3 }), p.group({ rm: 'wall2', rk: -99, walk: false }, () => { for (let i = 0; i < 8; i++) stone('cloth', i, -R * T, R * T, lv[2] + .08, lv[2] + .3, R + .05, 3.0, { c: '#b99b58' }); });
   }
   p.phase('corbel', '持ち送りと胸壁', '張り出した持ち送り石で歩廊を支え、矢狭間のある胸壁を積む', 40, { crew: 5 });
   const y = lv[4];

@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { MAT, rgb, beamPts, boxPts, norm, sub, clamp } from '../engine/geom.js';
 import { SKY, yard, tree, wall } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 16, month: 8, days: 8, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
+  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 16, month: 8, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
   const X0 = -5, X1 = 2.6, Z = 3, WX = 3.95, AY = 1.75, WR = 2.3, WZ = 0, y1 = 3.2, y2 = 5.6, oak = '#7d5735', LY = 4.42;
   yard(p, '木工場（水車大工）', -12, 5, 'wood'); yard(p, '石置き場', -12, -6, 'stone');
   for (const [x, z, s] of [[-20, -13, 1.4], [-22, 9, 1.2], [21, -12, 1.5], [22, 7, 1.2], [-5, -20, 1.3], [19, 19, 1.1], [-14, 18, 1]]) tree(p, x, z, s);
@@ -51,7 +51,7 @@ export default () => {
   p.phase('strip', '足場の解体', '足場を上から外し、丸太を次の現場へ回す', 3, { crew: 4 });
   p.phase('water', '通水・試運転', '水門を少しずつ開け、樋の漏れと水車の釣り合いを確かめる', 6, { crew: 2, par: 2 });
   p.box('water', [WX, 3.6, pz], [8.2, .9, 8.2], { drop: 0, walk: false, k: 0 }); for (let i = 0; i < 5; i++) p.box('water', [WX, LY + .07, -12.6 + (i + .5) * 2.4], [.96, .3, 2.4], { drop: 0, walk: false, k: 1 + i }); for (let i = 0; i < 6; i++) p.box('water', [WX, -.72, -2.8 + (i + .5) * 3.36], [1.5, .36, 3.36], { drop: 0, walk: false, k: 7 + i }); p.box('water', [8.7, -.72, 16.5], [7.8, .36, 1.7], { drop: 0, walk: false, k: 14 });
-  p.phase('run', '製粉開始', '毎分およそ8回転の水車が、歯車を介して石臼を回す', 14, { rest: 90, fixed: true, crew: .5 });
+  p.phase('run', '製粉開始', '毎分およそ8回転の水車が、歯車を介して石臼を回す', 14, { fixed: true, crew: .5 });
   // 水車と歯車は回転するので毎フレーム生成する
   p.dyns.push((mesh, t, c, act) => {
     const G = (id, n) => { const q = p.byId[id]; return clamp((t - q.t0) / q.dur, 0, 1) * n; }, run = p.byId.water.t0 + p.byId.water.dur * .55, on = t > run, a0 = on ? (c * .84) : 0, bm = (a, b, w, h, col, m = 'wood') => mesh.hex(beamPts(a, b, w, h), rgb(col), MAT[m][0], norm(sub(b, a)));

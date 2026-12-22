@@ -3,7 +3,7 @@ import { MAT, boxPts, clamp, rand } from '../engine/geom.js';
 import { SKY } from './common.js';
 export default () => {
   const HB = 115.17, H = 146.6, N = 48, dh = H / N, face = y => HB * (1 - y / H), cap = '#e9e0c8', core = '#c9ad7c';
-  const p = new Plan({ id: 'pyramid', name: '大ピラミッド', sub: 'ギザ · クフ王 · 紀元前26世紀', spec: '底辺 230.3 m · 高さ 146.6 m · 石材 約230万個', start: '運搬路の形は諸説あり、直線＋巻き付き型で再現', size: 265, height: 150, crew: 1100, month: 11, days: 14, home: [215, 230], multi: 2, foot: [-121, 121, -121, 121], slope: true, era: 'egypt', cam: { yaw: .62, pitch: .3, dist: 560, target: [0, 38, 30] }, env: { ...SKY.desert, sun: [-.62, .62, .5], site: [0, 30, 170, 210], g1: '#c7a46b', g2: '#d8bb82', dirt: '#cdb07a' }, cut: [0, 0, .4] });
+  const p = new Plan({ id: 'pyramid', name: '大ピラミッド', sub: 'ギザ · クフ王 · 紀元前26世紀', spec: '底辺 230.3 m · 高さ 146.6 m · 石材 約230万個', start: '運搬路の形は諸説あり、直線＋巻き付き型で再現', size: 265, height: 150, crew: 1100, month: 11, home: [215, 230], multi: 2, foot: [-121, 121, -121, 121], slope: true, era: 'egypt', cam: { yaw: .62, pitch: .3, dist: 560, target: [0, 38, 30] }, env: { ...SKY.desert, sun: [-.62, .62, .5], site: [0, 30, 170, 210], g1: '#c7a46b', g2: '#d8bb82', dirt: '#cdb07a' }, cut: [0, 0, .4] });
   // 内部の部屋 (断面 x=0 で見える)。すべて本来の高さに合わせる。
   p.place('南の石切場', 40, 330); p.place('作業員の町', 215, 230); p.place('河岸の荷揚げ場', 300, 60);
   for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if (rand(i, j) > .2) p.box('mega', [-20 + i * 15, -.2 + rand(i, j, 4) * 1.6, 296 + j * 12], [12, 3 + rand(j, i) * 3, 9], { anchor: true, c: '#b99b66', walk: false });

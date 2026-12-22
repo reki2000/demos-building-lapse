@@ -75,7 +75,7 @@ export class Actors {
     const jt = job && job.tr, nt = next && next.tr, from = jt && this.pile(jt, jt.seed + (this.style !== 'modern' && jt.kind === 'carry' ? 5003 : 0)), to = nt && this.pile(nt, nt.seed), F = this.plan.foot, start = from || to || [F[1] + 4, 0, 0], end = to || start; let t0 = job ? job.end : -1e9;
     if (from && to && jt.far[0] !== nt.far[0]) { const p = this.trail(w, 'mv', job, from, to, jt.seed), T = Math.max(.1, Math.min(p.L / WALK, next.t - t0)), f = (t - t0) / T; if (f < 1) { const q = along(p, f * p.L); return [q[0], 0, q[2], q[3], 1, 'walk']; } t0 += T; }
     const a = this.idle(w, end), b = jt && jt.far[0] === nt?.far[0] ? start : end, d0 = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1, d1 = Math.hypot(a[0] - end[0], a[2] - end[2]) || 1, go = (t - t0) * WALK / d0, ret = next ? (next.t - t) * WALK / d1 : 9;
-    if (go >= 1 && ret >= 1 && rand(w.id, 16) < .55) { const s = this.supply(w, a, nt ? next : job, t0 + d0 / WALK, next ? next.t - d1 / WALK : this.plan.total, t); if (s) return s; }
+    if (go >= 1 && ret >= 1 && rand(w.id, 16) < .62) { const s = this.supply(w, a, nt ? next : job, t0 + d0 / WALK, next ? next.t - d1 / WALK : this.plan.total, t); if (s) return s; }
     if (go >= 1 && ret >= 1) return rand(w.id, 15) < .72 ? [a[0], 0, a[2], a[3], 0, 'prep', (nt || jt).e] : [a[0], 0, a[2], a[3], 4, 'wait'];
     const o = go < ret ? b : end, f = clamp(Math.min(go, ret), 0, 1), h = Math.atan2(a[0] - o[0], a[2] - o[2]); return [mix(o[0], a[0], f), 0, mix(o[2], a[2], f), go < ret ? h : h + Math.PI, 1, 'wait'];
   }

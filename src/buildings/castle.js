@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { rand, mix } from '../engine/geom.js';
 import { SKY, yard, tree } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'castle', name: '天守', sub: '慶長期の望楼型天守 · 姫路城大天守の規模を参考', spec: '石垣 14.9 m ＋ 木造 31.5 m · 外観5重・内部6階', start: '慶長6年ごろの築城を想定', size: 56, height: 50, crew: 130, month: 1, days: 12, multi: 2, era: 'jp', cam: { yaw: .62, pitch: .24, dist: 112, target: [0, 20, 0] }, env: { ...SKY.temperate, sun: [.64, .58, .5], site: [0, 0, 32, 30], g1: '#556b39', g2: '#7c8a49', dirt: '#ab9572' }, cut: [2, 0] });
+  const p = new Plan({ id: 'castle', name: '天守', sub: '慶長期の望楼型天守 · 姫路城大天守の規模を参考', spec: '石垣 14.9 m ＋ 木造 31.5 m · 外観5重・内部6階', start: '慶長6年ごろの築城を想定', size: 56, height: 50, crew: 130, month: 1, multi: 2, era: 'jp', cam: { yaw: .62, pitch: .24, dist: 112, target: [0, 20, 0] }, env: { ...SKY.temperate, sun: [.64, .58, .5], site: [0, 0, 32, 30], g1: '#556b39', g2: '#7c8a49', dirt: '#ab9572' }, cut: [2, 0] });
   yard(p, '石切丁場から', -42, 20, 'stone'); yard(p, '木割・番匠小屋', -42, -12, 'wood'); yard(p, '瓦師の窯', 42, -14, 'tile'); yard(p, '壁土・漆喰', 41, 18, 'lime');
   for (let i = 0; i < 22; i++) { const a = i * .286 + .1; tree(p, Math.cos(a) * (60 + i % 4 * 7), Math.sin(a) * (58 + i % 3 * 8), 1.5 + i % 3 * .45); }
   const SH = 14.9, tx = 14.9, tz = 11.9, bat = y => 6.4 * Math.pow(1 - y / SH, 1.75), wd = '#a5804f', K = 10;
