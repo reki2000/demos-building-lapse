@@ -1,18 +1,20 @@
 // 施工計画: 部材の形状と、いつ取り付け／撤去するかを同じ場所に記述する。
-// 時刻は日単位。画面の状態は時刻だけの関数なので、シークしても必ず同じ現場になる。
+// 日程は日単位で組み、最後に crew.js が人の動きに合わせた秒へ置き換える。
+// 画面の状態は時刻だけの関数なので、シークしても必ず同じ現場になる。
 import { Mesh, MAT, rgb, rand, add, sub, mul, norm, lerp, boxPts, beamPts, clamp } from './geom.js';
+import { assign } from './crew.js';
 export const EVER = 1e9;
 
 export class Plan {
   constructor(meta) {
     Object.assign(this, { meta, mesh: new Mesh(1 << 16), els: [], phases: [], byId: {}, cur: null, open: null, pits: [], places: [], hauls: [], cranes: [], dyns: [], factor: 1 });
-    this.scale = 1;
+    this.scale = 1; this.workers = meta.crew;
   }
   // from: [[工程ID, 進捗割合, ずらす日数], ...] を満たしてから開始。省略時は直前の工程の完了後。
   phase(id, name, note, days, o = {}) {
     if (this.byId[id]) throw Error('duplicate phase ' + id);
     const prev = this.phases.at(-1);
-    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, tasks: [], idx: this.phases.length };
+    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, at: o.at, ramp: o.ramp, rest: o.rest, tasks: [], idx: this.phases.length };
     this.phases.push(ph); this.byId[id] = ph; this.cur = ph; return ph;
   }
   in(id) { this.cur = this.byId[id]; return this; }
@@ -130,12 +132,10 @@ export class Plan {
     for (const [p, l] of addT) spread(l, p, e => e.k, (e, t, s) => { const d = Math.min(Math.max(s * p.par, min), Math.max(p.t1 - t, s)); e.t0 = t; e.t1 = t + d; p.tasks.push(e); });
     for (const [p, l] of rmT) spread(l, p, e => e.rk ?? -e.hi[1], (e, t, s) => { e.tr = t + s; (p.rms ||= []).push(e); });
     for (const p of this.phases) { p.rms = rmT.has(p) ? rmT.get(p).slice().sort((a, b) => a.tr - b.tr) : []; if (!p.tasks.length) p.tasks = []; }
-    this.events = [];
-    for (const e of this.els) { if (e.ph) this.events.push(e.t1); if (e.rm) this.events.push(e.tr); }
-    this.events.sort((a, b) => a - b);
+    assign(this);
     return this;
   }
-  finish() { this.schedule(); this.buildGrid(); return this; }
+  finish() { this.schedule(); return this; }
   done(t) { return bisect(this.events, t); }
   active(t) { return this.phases.filter(p => t >= p.t0 && t < p.t1); }
   at(ref) { const p = this.byId[ref[0]]; return p.t0 + p.dur * (ref[1] || 0); }
@@ -147,6 +147,10 @@ export class Plan {
       const a = [0, 2].map(j => clamp(Math.floor((e.lo[j] + R) / this.gs), 0, n - 1)), b = [0, 2].map(j => clamp(Math.floor((e.hi[j] + R) / this.gs), 0, n - 1));
       for (let i = a[0]; i <= b[0]; i++) for (let q = a[1]; q <= b[1]; q++) { const k = i * n + q; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(e); }
     }
+  }
+  near(e, fn) {
+    const n = this.gn, g = (v) => clamp(Math.floor((v + this.gr) / this.gs), 0, n - 1);
+    for (let i = g(e.lo[0]); i <= g(e.hi[0]); i++) for (let q = g(e.lo[2]); q <= g(e.hi[2]); q++) for (const f of this.grid.get(i * n + q) || []) fn(f);
   }
   support(x, z, ymax, t) {
     const i = Math.floor((x + this.gr) / this.gs), q = Math.floor((z + this.gr) / this.gs), l = this.grid.get(i * this.gn + q) || [];
