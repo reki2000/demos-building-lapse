@@ -8,6 +8,7 @@ h1{font-size:18px;margin:0;font-weight:650}.tabs{display:flex;gap:2px;flex:1;min
 .info,.now{position:absolute;top:12px;padding:10px 14px;background:rgba(22,26,27,.8);border-radius:4px;pointer-events:none;max-width:min(380px,44vw)}.info{left:12px}.now{right:12px;min-width:240px}
 .info h2{font-size:19px;margin:0;line-height:1.3}.info p,.now p{margin:2px 0 0;font-size:12.5px;color:#cfd3d0}#date{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;margin:0}
 .now ul{list-style:none;margin:6px 0 0;padding:0}.now li{margin-top:6px;font-size:12.5px;color:#cfd3d0}.now li b{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--ink);font-weight:600}.now li b i{font-style:normal;color:var(--acc);font-variant-numeric:tabular-nums}
+.now .when{display:flex;gap:10px;white-space:nowrap;font-size:13.5px;color:var(--ink)}.when b{font-variant-numeric:tabular-nums;min-width:74px}#shift{color:var(--acc)}
 .tools{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}.tools button{background:rgba(22,26,27,.8);font-size:13px}button[aria-pressed=true],button[aria-expanded=true]{border-color:var(--acc);color:#ffdca6}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}#labels span,#who{position:absolute;left:0;top:0;font-size:11.5px;padding:1px 7px;background:rgba(22,26,27,.72);border-radius:3px;white-space:nowrap}
 .msg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(27,31,32,.9);padding:24px;text-align:center}

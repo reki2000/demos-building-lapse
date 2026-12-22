@@ -3,6 +3,7 @@
 // 画面の状態は時刻だけの関数なので、シークしても必ず同じ現場になる。
 import { Mesh, MAT, rgb, rand, add, sub, mul, norm, lerp, boxPts, beamPts, clamp } from './geom.js';
 import { assign } from './crew.js';
+import { lodge } from './site.js';
 export const EVER = 1e9;
 
 export class Plan {
@@ -14,7 +15,7 @@ export class Plan {
   phase(id, name, note, days, o = {}) {
     if (this.byId[id]) throw Error('duplicate phase ' + id);
     const prev = this.phases.at(-1);
-    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, at: o.at, ramp: o.ramp, rest: o.rest, tasks: [], idx: this.phases.length };
+    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, at: o.at, ramp: o.ramp, rest: o.rest, closed: o.closed, tasks: [], idx: this.phases.length };
     this.phases.push(ph); this.byId[id] = ph; this.cur = ph; return ph;
   }
   in(id) { this.cur = this.byId[id]; return this; }
@@ -135,7 +136,7 @@ export class Plan {
     assign(this);
     return this;
   }
-  finish() { this.schedule(); return this; }
+  finish() { lodge(this); this.schedule(); return this; }
   done(t) { return bisect(this.events, t); }
   active(t) { return this.phases.filter(p => t >= p.t0 && t < p.t1); }
   at(ref) { const p = this.byId[ref[0]]; return p.t0 + p.dur * (ref[1] || 0); }

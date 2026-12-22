@@ -1,14 +1,16 @@
 // 作業員・運搬・揚重機。crew.js の割付に従い、時刻だけから全員の位置を決める。
 import { MAT, rgb, rand, beamPts, boxPts, add, sub, mul, norm, clamp, mix } from './geom.js';
-import { around } from './crew.js';
+import { around, walkway, meander, haulFor, WALK } from './crew.js';
+import { lanes } from './site.js';
 const COATS = { old: ['#8a6a4a', '#6d7a5a', '#94553f', '#5f7384', '#a58a5c', '#7b6a78', '#b9a37a'], egypt: ['#b98458', '#a87448', '#e4dbc4', '#c08a5c'], jp: ['#34506e', '#4b5f52', '#6e5a44', '#2f3f5a', '#8a8066'], modern: ['#e0702a', '#cfd64a', '#3f6fa8', '#e8e6dc', '#e0702a'] };
+const SACK = ['#8a6842', '#d9d0b8', '#a5794a', '#b9ab8c'];
 const HATS = { old: .62, egypt: .12, jp: .72, modern: .97 };
 
 const MAX = 2600, smooth = f => { f = clamp(f, 0, 1); return f * f * (3 - 2 * f); };
 const last = (l, t, k) => { let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; l[m][k] <= t ? lo = m + 1 : hi = m; } return lo - 1; };
 
 export class Actors {
-  constructor(plan) { this.plan = plan; this.style = plan.meta.era; this.data = new Float32Array(12 * MAX); this.np = 0; this.clock = 0; this.after = 0; this.where = []; this.count = {}; }
+  constructor(plan) { this.plan = plan; this.style = plan.meta.era; this.data = new Float32Array(12 * MAX); this.np = 0; this.clock = 0; this.after = 0; this.where = []; this.count = {}; this.kept = []; }
   get n() { return this.plan.workers; }
   person(x, y, z, heading, phase, pose, seed, s = 1) {
     if (this.np >= MAX) return; const d = this.data, i = this.np++ * 12, c = rgb(COATS[this.style][Math.floor(rand(seed, 5) * COATS[this.style].length)]);
@@ -27,18 +29,23 @@ export class Actors {
   }
   // 運搬路を作る。seg の kind: 0 地面 1 はしご 2 仮設通路 3 斜路
   route(tr) {
-    if (tr.pts) return tr; const p = this.plan, t = tr.add === false ? tr.T[2] : Math.max(0, tr.T[2] - .01), e = tr.e, pts = tr.far.map(q => q.slice()), kinds = []; const go = (q, k = 0) => { const a = pts.at(-1); if (Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]) > .05) { while (kinds.length < pts.length - 1) kinds.push(0); pts.push(q); kinds.push(k); } };
-    tr.st = []; tr.stop = 1e9;
-    if (tr.k) { for (const q of around(p.foot, pts.at(-1), tr.goal)) go(q); go(tr.goal); }
+    if (tr.pts) return tr; this.kept.push(tr); if (this.kept.length > 6000) for (const o of this.kept.splice(0, 2000)) o.pts = o.alt = null; // 古い経路は捨て、要るときに作り直す
+    // 荷車・そり・斜路と、現代の安全通路は決まった道。ほかは行きと帰りで別の道筋を歩く
+    this.lay(tr, tr.seed); if (tr.free = this.style !== 'modern' && tr.kind === 'carry') this.lay(tr.alt = Object.create(tr), tr.seed + 5003); return tr;
+  }
+  lay(tr, seed) {
+    const p = this.plan, loose = this.style !== 'modern' && tr.kind === 'carry', roam = () => { if (!loose) return; const n = meander(p, pts, seed); pts.splice(0, pts.length, ...n); kinds.length = 0; }; const t = tr.add === false ? tr.T[2] : Math.max(0, tr.T[2] - .01), e = tr.e, pts = tr.far.map(q => q.slice()), kinds = []; pts[0] = this.pile(tr, seed); const go = (q, k = 0) => { const a = pts.at(-1); if (Math.hypot(q[0] - a[0], q[1] - a[1], q[2] - a[2]) > .05) { while (kinds.length < pts.length - 1) kinds.push(0); pts.push(q); kinds.push(k); } };
+    if (!Object.hasOwn(tr, 'alt') || !tr.st) tr.st = []; tr.stop = 1e9; tr.foot = 0;
+    if (tr.k) { for (const q of around(p.foot, pts.at(-1), tr.goal)) go(q); go(tr.goal); roam(); }
     else {
       const s = tr.st[0] = this.spot(e, t, tr.seed), S = s.slice(0, 3);
-      if (tr.up) { for (const q of tr.up) go(q); go(S); }
-      else if (Math.abs(s[1]) < 1.1 || p.meta.slope) { for (const q of around(p.foot, pts.at(-1), S)) go(q); go(S, 0); }
+      if (tr.up) { go(tr.up[0]); roam(); for (const q of tr.up) go(q); go(S); }
+      else if (Math.abs(s[1]) < 1.1 || p.meta.slope) { for (const q of around(p.foot, pts.at(-1), S)) go(q); go(S, 0); if (Math.abs(S[1]) < .1) roam(); }
       else {
         // 四方のうち最も近い地面へ降りる位置を探す
         let best; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = .6; d < (best ? best.d : 90); d += .8) { const x = S[0] + dx * d, z = S[2] + dz * d, y = p.support(x, z, 1, t); if (y > -.1) { best = { d, x, y, z, dx, dz }; break; } }
         best ||= { x: S[0], y: 0, z: S[2], dx: 0, dz: 1, d: 0 }; const run = tr.kind === 'sledge' ? Math.abs(S[1]) * 1.6 : 0, F = [best.x + best.dx * run, Math.max(0, best.y), best.z + best.dz * run];
-        for (const q of around(p.foot, pts.at(-1), F)) go(q); go(F); tr.foot = pts.length - 1;
+        for (const q of around(p.foot, pts.at(-1), F)) go(q); go(F); roam(); tr.foot = pts.length - 1;
         if (run) go(S, 3); else { go([F[0], S[1], F[2]], 1); go(S, best.d > 1.5 && p.support((S[0] + F[0]) / 2, (S[2] + F[2]) / 2, S[1] + .4, t) < S[1] - .6 || s[4] ? 2 : 0); }
       }
     }
@@ -46,6 +53,8 @@ export class Actors {
     tr.cum = [0]; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; tr.cum.push(tr.cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * (kinds[i - 1] === 1 ? p.vert : 1)); }
     tr.L = tr.cum.at(-1); if (tr.foot) tr.stop = tr.cum[tr.foot]; tr.kinds = kinds; tr.pts = pts; return tr;
   }
+  // 積み下ろしの場所。同じ置き場でも一点に集まらない。
+  pile(tr, seed) { const q = tr.far[0]; if (tr.kind !== 'carry') return q.slice(); const a = rand(seed, 61) * 6.283, r = (this.style === 'modern' ? .9 : .6) + rand(seed, 62) * (this.style === 'modern' ? 1.2 : 2.8); return [q[0] + Math.cos(a) * r, q[1], q[2] + Math.sin(a) * r]; }
   // 往路と復路は左側通行で分かれる
   at(tr, s, dir = 0) {
     const { pts, cum } = tr; s = clamp(s, 0, tr.L); let i = 1; while (i < pts.length - 1 && cum[i] < s) i++; const a = pts[i - 1], b = pts[i] || a, f = clamp((s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), 0, 1); let j = i; while (tr.kinds[j - 1] === 1 && j < pts.length - 1) j++; const h0 = pts[j - 1], h1 = pts[j] || b, h = this.turn(tr, i, Math.atan2(h1[0] - h0[0], h1[2] - h0[2]), s - cum[i - 1], cum[i] - s), lane = tr.kinds[i - 1] ? 0 : dir * (tr.kind === 'sledge' ? 2.6 : tr.kind === 'cart' ? 1.3 : .55) * clamp(Math.min(s, Math.min(tr.L, tr.stop) - s) / 4, 0, 1);
@@ -58,19 +67,46 @@ export class Actors {
   }
   // 荷の寸法 [幅, 高さ, 長さ]
   load(tr) { if (tr.ld) return tr.ld; const e = tr.e, d = e.size.slice().sort((a, b) => b - a), one = tr.m === 1; return tr.ld = e.long ? [clamp(d[2], .07, .32), clamp(d[2], .07, .32), clamp(d[0], 1, one ? 3.4 : 7)] : one ? [clamp(d[0], .2, .5), clamp(d[2], .12, .32), clamp(d[1], .2, .4)] : tr.m === 2 ? [clamp(d[1], .2, .6), clamp(d[2], .15, .5), clamp(d[0], .4, 1.1)] : [clamp(d[1], .3, .9), clamp(d[2], .3, .7), clamp(d[0], .5, 1.4)]; }
-  idle(w, a, seed) { const r = 3.4 + rand(w.id, 1) * Math.max(3, Math.sqrt(this.n) * .7), g = rand(w.id, 2) * 6.283; return [a[0] + Math.cos(g) * r, 0, a[2] + Math.sin(g) * r, rand(w.id, 4) * 6.283]; }
+  idle(w, a) { const r = 3.4 + rand(w.id, 1) * Math.max(3, Math.sqrt(this.n) * .7), g = rand(w.id, 2) * 6.283; return [a[0] + Math.cos(g) * r, 0, a[2] + Math.sin(g) * r, rand(w.id, 4) * 6.283]; }
   put(w, x, y, z, h, ph, pose, state, tr) { this.person(x, y, z, h, ph, pose, w.id); this.where[w.id] = { x, y, z, h, state, tr }; this.count[state]++; }
+  // 手の空いた人は置き場の脇で待ち、次の出番に合わせて戻る。[x, y, z, 向き, 姿勢, 状態]
+  loiter(w, job, next, t) {
+    if (w.setter) { const s = job && this.setAt(job); if (!s) return null; const y = this.plan.support(s[0], s[2], s[1] + .5, t); return y > -900 && y > s[1] - 3 ? [s[0], y, s[2], s[3], 4, 'wait'] : null; }
+    const jt = job && job.tr, nt = next && next.tr, from = jt && this.pile(jt, jt.seed + (this.style !== 'modern' && jt.kind === 'carry' ? 5003 : 0)), to = nt && this.pile(nt, nt.seed), F = this.plan.foot, start = from || to || [F[1] + 4, 0, 0], end = to || start; let t0 = job ? job.end : -1e9;
+    if (from && to && jt.far[0] !== nt.far[0]) { const p = this.trail(w, 'mv', job, from, to, jt.seed), T = Math.max(.1, Math.min(p.L / WALK, next.t - t0)), f = (t - t0) / T; if (f < 1) { const q = along(p, f * p.L); return [q[0], 0, q[2], q[3], 1, 'walk']; } t0 += T; }
+    const a = this.idle(w, end), b = jt && jt.far[0] === nt?.far[0] ? start : end, d0 = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1, d1 = Math.hypot(a[0] - end[0], a[2] - end[2]) || 1, go = (t - t0) * WALK / d0, ret = next ? (next.t - t) * WALK / d1 : 9;
+    if (go >= 1 && ret >= 1 && rand(w.id, 16) < .55) { const s = this.supply(w, a, nt ? next : job, t0 + d0 / WALK, next ? next.t - d1 / WALK : this.plan.total, t); if (s) return s; }
+    if (go >= 1 && ret >= 1) return rand(w.id, 15) < .72 ? [a[0], 0, a[2], a[3], 0, 'prep', (nt || jt).e] : [a[0], 0, a[2], a[3], 4, 'wait'];
+    const o = go < ret ? b : end, f = clamp(Math.min(go, ret), 0, 1), h = Math.atan2(a[0] - o[0], a[2] - o[2]); return [mix(o[0], a[0], f), 0, mix(o[2], a[2], f), go < ret ? h : h + Math.PI, 1, 'wait'];
+  }
+  // 小運搬: 出番を待つあいだ、石灰・水・小物を現場の際まで届ける。休憩中は数えない時計で往復する。
+  supply(w, a, job, from, to, t) {
+    const sky = this.plan.sky, F = this.plan.foot, id = job.t, w0 = sky.worked(from), all = sky.worked(to) - w0; if (all < 90) return null;
+    const c = (w.tr ||= {}).sup?.id === id ? w.tr.sup : (w.tr.sup = (() => { const cx = (F[0] + F[1]) / 2, cz = (F[2] + F[3]) / 2, g = Math.atan2(a[2] - cz, a[0] - cx) + (rand(w.id, 17, Math.round(id)) - .5) * 1.5, r = Math.hypot(F[1] - F[0], F[3] - F[2]), q = [cx + Math.cos(g) * r, 0, cz + Math.sin(g) * r], g0 = around(F, q, q)[0]; const L = this.trail(w, 'so', id, a, g0, w.id).L; return { id, g: g0, P: L / WALK * 2.15 + 30 + rand(w.id, 18) * 40 }; })());
+    const lw = sky.worked(t) - w0, n = Math.floor(lw / c.P); if (lw < 0 || n >= Math.floor(all / c.P) || c.P < 45) return null;
+    const out = this.trail(w, 'so', id + n * .001, a, c.g, w.id * 3 + n), back = this.trail(w, 'sb', id + n * .001, a, c.g, w.id * 5 + n + 77), s = lw - n * c.P, To = out.L / WALK * 1.15, rest = c.P - To - back.L / WALK, pack = Math.max(0, rest) * .6;
+    if (s < pack) return [a[0], 0, a[2], a[3], 0, 'work']; let u = (s - pack) / To; if (u < 1) { const q = along(out, u * out.L); return [q[0], 0, q[2], q[3], 3, 'carry', null, 1]; }
+    u = s - pack - To; if (u < rest * .4) { const q = along(out, out.L); return [q[0], 0, q[2], q[3], 0, 'work']; } const q = along(back, back.L - (u - rest * .4) * WALK); return [q[0], 0, q[2], q[3] + Math.PI, 1, 'walk'];
+  }
+  // 下ごしらえ: 出番を待つあいだ、次に使う石や材木を刻む
+  bench(a, mesh) { const e = a[6], fx = Math.sin(a[3]), fz = Math.cos(a[3]), P = (v, w) => [a[0] + fx * w, v, a[2] + fz * w]; if (e.long) { mesh.hex(boxPts(P(.72, .75), [2.4, .2, .22], a[3]), e.rgb, e.mat, [fz, 0, -fx]); for (const u of [-.8, .8]) mesh.hex(boxPts([a[0] + fx * .75 + fz * u, .31, a[2] + fz * .75 - fx * u], [.12, .62, .5], a[3]), rgb('#8a6842'), 3); } else { mesh.hex(boxPts(P(.22, .75), [.7, .44, .6], a[3]), rgb('#8a6842'), 3); mesh.hex(boxPts(P(.62, .75), [.6, .36, .45], a[3]), e.rgb, e.mat); } }
+  trail(w, key, id, a, b, seed) { const c = (w.tr ||= {})[key]; if (c && c.id === id) return c; let pts = walkway(this.plan.foot, [a[0], 0, a[2]], [b[0], 0, b[2]]); if (this.style !== 'modern') pts = meander(this.plan, pts, seed); return w.tr[key] = { id, ...track(pts) }; }
+  // 夜と荒天。片付けて宿へ帰り、始業に合わせて戻ってくる。
+  retire(w, job, next, t, o) {
+    const lag = 20 + rand(w.id, 11) * 260, home = this.plan.home, H = [home[0] + (rand(w.id, 12) - .5) * 5, 0, home[1] + (rand(w.id, 13) - .5) * 3], half = t < (o.a + o.b) / 2, first = w.setter && !job, at = half ? o.a : o.b, u = half ? t - o.a - lag : o.b - lag * .6 - t;
+    const A = first ? null : this.loiter(w, job, next, at); if (!A) return; if (u < 0) return this.put(w, ...A.slice(0, 4), 0, 4, 'wait'); // 片付け・朝礼
+    let s = u * WALK, B = A, c = null;
+    if (w.setter) { c = this.climb(job); if (s < c.L) { const q = this.at(c, c.L - s); return this.put(w, q[0], q[1], q[2], q[4] === 1 || !half ? q[3] : q[3] + Math.PI, s * 4.4, 1, 'walk'); } s -= c.L; B = c.pts[0]; }
+    const p = this.trail(w, half ? 'out' : 'in', o, B, H, w.id * 7 + Math.round(o.a)); if (s >= p.L) return; const q = along(p, s); this.put(w, q[0], 0, q[2], half ? q[3] : q[3] + Math.PI, s * 4.4, 1, 'walk');
+  }
+  // 据付け役が持ち場へ上がる道
+  climb(job) { if (job.up?.pts) return job.up; const s = job.tr, e = s.e, t = Math.max(0, e.t0); const c = job.up = { e, p: s.p, add: true, kind: 'carry', far: haulFor(this.plan, s.p, e).far, seed: s.seed + job.i * 13, T: [t, t, t, t, t], m: 1 }; this.kept.push(c); return this.lay(c, c.seed); }
   worker(w, t, mesh) {
     const J = w.jobs, i = last(J, t, 't'), job = J[i], next = J[i + 1];
     if (!job || t >= job.end) {
-      if (w.setter) { // 据付け役は現場で次の荷を待つ
-        const s = job ? this.setAt(job) : null; if (!s) return; const y = this.plan.support(s[0], s[2], s[1] + .5, t); if (y > -900 && y > s[1] - 3) this.put(w, s[0], y, s[2], s[3], 0, 4, 'wait'); return;
-      }
-      // 手の空いた人は置き場の脇で待ち、次の出番に合わせて戻る
-      const from = job && job.tr.far[0], to = next && next.tr.far[0], home = to || from || [this.plan.foot[1] + 4, 0, 0], a = this.idle(w, home); let t0 = job ? job.end : -1e9;
-      if (from && to && from !== to) { const d = Math.hypot(to[0] - from[0], to[2] - from[2]), f = (t - t0) / (d / 1.4); if (f < 1) return this.put(w, mix(from[0], to[0], f), 0, mix(from[2], to[2], f), Math.atan2(to[0] - from[0], to[2] - from[2]), t * 6 + w.id, 1, 'walk'); t0 += d / 1.4; }
-      const d = Math.hypot(a[0] - home[0], a[2] - home[2]), go = (t - t0) * 1.4 / d, ret = next ? (next.t - t) * 1.4 / d : 9, f = clamp(Math.min(go, ret), 0, 1), h = Math.atan2(a[0] - home[0], a[2] - home[2]);
-      return this.put(w, mix(home[0], a[0], f), 0, mix(home[2], a[2], f), f < 1 ? go < ret ? h : h + Math.PI : a[3], t * 6 + w.id, f < 1 ? 1 : 4, 'wait');
+      const o = this.rest; if (o) return this.retire(w, job, next, t, o);
+      if (w.setter && !job) { if (!next) return; const c = this.climb(next), s = (next.t - t) * WALK; if (s < c.L) { const q = this.at(c, c.L - s); this.put(w, q[0], q[1], q[2], q[3], s * 4.4, 1, 'walk'); } else { const p = this.trail(w, 'in', next, c.pts[0], [this.plan.home[0], 0, this.plan.home[1]], w.id), d = s - c.L; if (d < p.L) { const q = along(p, d); this.put(w, q[0], 0, q[2], q[3] + Math.PI, d * 4.4, 1, 'walk'); } } return; }
+      const a = this.loiter(w, job, next, t); if (!a) return; this.put(w, a[0], a[1], a[2], a[3], a[4] === 1 || a[4] === 3 ? t * 6 + w.id : t * 4 + w.id, this.on ? a[4] : 4, this.on ? a[5] : 'wait'); if (a[6]) this.bench(a, mesh); if (a[7]) mesh.hex(boxPts([a[0] + Math.sin(a[3]) * .42, 1.02, a[2] + Math.cos(a[3]) * .42], [.36, .3, .32], a[3]), rgb(SACK[w.id % 4]), MAT.wood[0]); return;
     }
     const tr = job.tr, k = job.i, T = tr.T;
     if (tr.set) {
@@ -78,19 +114,20 @@ export class Actors {
       if (dt < wk) { const f = dt / wk; return this.put(w, mix(p[0], s[0], f), mix(p[1], s[1], f), mix(p[2], s[2], f), Math.atan2(s[0] - p[0], s[2] - p[2]), dt * 7, 1, 'wait'); }
       const on = t >= tr.e.t0; return this.put(w, s[0], s[1], s[2], s[3], t * 5 + k, on ? 0 : 4, on ? 'work' : 'wait', tr);
     }
-    this.route(tr); const loaded = tr.add ? t < T[2] : t >= T[3], out = t < T[2], m = tr.m, sled = tr.kind === 'sledge', cart = tr.kind === 'cart';
-    const s = t < T[1] ? 0 : out ? (t - T[1]) / Math.max(.01, T[2] - T[1]) * tr.L : t < T[3] ? tr.L : tr.L * (1 - (t - T[3]) / Math.max(.01, T[4] - T[3])), dir = t < T[3] ? 1 : -1, moving = t >= T[1] && (out || t >= T[3]);
-    const ld = this.load(tr), gap = m === 2 ? Math.max(1.3, e_len(tr, ld)) : 1.4, veh = (sled || cart) && s <= tr.stop + .01; let ds, u;
+    this.route(tr); const V = t >= T[3] && tr.alt || tr, loaded = tr.add ? t < T[2] : t >= T[3], out = t < T[2], m = tr.m, sled = tr.kind === 'sledge', cart = tr.kind === 'cart';
+    const vary = f => tr.free ? f + Math.sin(f * Math.PI) * (rand(tr.seed, 8) - .5) * .16 : f; // 歩く速さの個人差
+    const s = t < T[1] ? 0 : out ? vary((t - T[1]) / Math.max(.01, T[2] - T[1])) * V.L : t < T[3] ? V.L : V.L * (1 - vary((t - T[3]) / Math.max(.01, T[4] - T[3]))), dir = t < T[3] ? 1 : -1, moving = t >= T[1] && (out || t >= T[3]);
+    const ld = this.load(tr), gap = m === 2 ? Math.max(1.3, e_len(tr, ld)) : 1.4, veh = (sled || cart) && s <= V.stop + .01; let ds, u;
     if (veh && sled) { ds = 2.4 + (k >> 1) * 1.05; u = k % 2 ? .55 : -.55; } else if (veh) { ds = k ? -3.2 : 1.2; u = k ? .3 : -.9; } else if (m <= 2) { ds = -k * gap; u = 0; } else { ds = -(k >> 1) * (sled ? 1 : gap); u = k % 2 ? .5 : -.5; }
-    if (veh && tr.stop < 1e8) { const f = clamp((tr.stop - s) / 6, 0, 1); ds *= f; ds -= (1 - f) * (m <= 2 ? k * gap : (k >> 1) * (sled ? 1 : gap)); }
+    if (veh && V.stop < 1e8) { const f = clamp((V.stop - s) / 6, 0, 1); ds *= f; ds -= (1 - f) * (m <= 2 ? k * gap : (k >> 1) * (sled ? 1 : gap)); }
     if (t < T[1]) ds *= clamp((t - T[0]) / 3, 0, 1); else if (t > T[3]) ds *= clamp(Math.min((t - T[3]) / 7, (T[4] - t) / 4), 0, 1);
-    if (sled && s + dir * ds > tr.L) u *= 1 + (s + ds - tr.L) * .12;
-    const q = this.at(tr, s + dir * ds, dir), a = q[3] + (dir < 0 ? Math.PI : 0); if (q[4] === 1) u *= .3; let x = q[0] + Math.cos(a) * u, y = q[1], z = q[2] - Math.sin(a) * u, h = q[4] === 1 ? q[3] : a, pose = !moving ? 4 : loaded ? sled && veh ? 2 : cart && veh ? 1 : 3 : 1, state = moving ? loaded ? 'carry' : 'walk' : 'work';
+    if (sled && s + dir * ds > V.L) u *= 1 + (s + ds - V.L) * .12; if (!sled && !cart) u += (rand(w.id, 21) - .5) * .5;
+    const q = this.at(V, s + dir * ds, dir), a = q[3] + (dir < 0 ? Math.PI : 0); if (q[4] === 1) u *= .3; let x = q[0] + Math.cos(a) * u, y = q[1], z = q[2] - Math.sin(a) * u, h = q[4] === 1 ? q[3] : a, pose = !moving ? 4 : loaded ? sled && veh ? 2 : cart && veh ? 1 : 3 : 1, state = moving ? loaded ? 'carry' : 'walk' : 'work';
     if (t < T[1]) { x += Math.cos(k * 2.4) * .5; z += Math.sin(k * 2.4) * .5; pose = 0; }
     const near = tr.k ? 0 : Math.min(smooth((t - T[2]) / 1.5), smooth((T[3] + 1.5 - t) / 1.5));
     if (near > 0 && k < 6) { const c = tr.st[k] ||= this.spot(tr.e, Math.max(0, T[2] - .01), tr.seed + k * 13), ok = Math.abs(c[1] - tr.st[0][1]) < 1.2 ? c : tr.st[0]; x = mix(x, ok[0], near); y = mix(y, ok[1], near); z = mix(z, ok[2], near); if (near > .6) { h = ok[3]; pose = 0; } }
     this.put(w, x, y, z, h, moving ? s * 4.4 + k * 2 : t * 5 + k * 2, pose, state, tr);
-    if (k === 0) this.cargo(tr, t, s, dir, loaded && moving, gap, mesh);
+    if (k === 0) this.cargo(V, t, s, dir, loaded && moving, gap, mesh);
   }
   setAt(job) { const tr = job.tr; tr.st ||= []; return tr.st[job.i] ||= this.spot(tr.e, Math.max(0, tr.e.t0 - .01), tr.seed + job.i * 13); }
   cargo(tr, t, s, dir, loaded, gap, mesh) {
@@ -126,12 +163,12 @@ export class Actors {
     }
   }
   step(t, dt, mesh) {
-    this.clock += dt; this.np = 0; const plan = this.plan, act = plan.active(t); this.count = { carry: 0, walk: 0, work: 0, wait: 0 };
+    this.clock += dt; this.np = 0; const plan = this.plan, act = plan.active(t); this.count = { carry: 0, walk: 0, work: 0, wait: 0, prep: 0 };
     this.after = t >= plan.total - 1e-6 ? this.after + dt : 0; const tt = t + this.after;
-    this.where.length = 0; for (const w of plan.men) this.worker(w, tt, mesh);
+    this.where.length = 0; const off = plan.sky.off(tt), on = !off; this.rest = off && !off.short ? off : null; this.on = on; lanes(plan, mesh); for (const w of plan.men) this.worker(w, tt, mesh);
     const pt = (l, s) => { for (let i = 0; i < l.length - 1; i++) { const a = l[i], b = l[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (s <= d || i === l.length - 2) { const f = clamp(s / (d || 1), 0, 1); return [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f), Math.atan2(b[0] - a[0], b[2] - a[2])]; } s -= d; } };
     plan.hauls.forEach((h, hi) => {
-      if (!act.some(p => h.during.includes(p.id) && (h.kind === 'truck' || !p.tasks.length && !p.rms.length && !p.at))) return; const c = tt;
+      if (!on || !act.some(p => h.during.includes(p.id) && (h.kind === 'truck' || !p.tasks.length && !p.rms.length && !p.at))) return; const c = tt;
       const path = typeof h.path === 'function' ? h.path(t) : h.path; if (!path || path.length < 2) return;
       let L = 0; for (let i = 1; i < path.length; i++) L += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]);
       const v = h.speed || { carry: 1.7, cart: 1.5, sledge: 1.6, truck: 9 }[h.kind], n = h.n;
@@ -170,14 +207,14 @@ export class Actors {
     if (k.type === 'tower') { // 起伏ジブ式クライミングクレーン
       const col = k.color || '#c8452f', tip = P(0, 0, r); lattice([x, base, z], [x, top, z], 2.1, col, Math.round(H / 3)); const piv = P(0, top + 1.5, 1.2), up = Math.sqrt(Math.max(4, reach * reach * 1.05 - r * r)), T = [tip[0], top + 1.5 + up, tip[2]];
       mesh.hex(boxPts(P(0, top + 1, -2.2), [3.2, 1.6, 7.5], a), rgb('#d9d6cc'), 0); mesh.hex(boxPts(P(0, top + 1.8, -5.4), [3.4, 2.4, 1.8], a), rgb('#7f8486'), 0); mesh.hex(boxPts(P(2, top + 2.3, 1), [1.4, 2, 1.8], a), rgb('#4f6b77'), 0);
-      lattice(piv, T, 1.4, col, 12); const mt = P(0, top + 10, -3); bm(P(0, top + 1.5, -1), mt, .3, col); bm(P(0, top + 1.5, -5), mt, .3, col); rope(mt, T, .12); hook(T);
+      lattice(piv, T, 1.4, col, 12); const mt = P(0, top + 10, -3); bm(P(0, top + 1.5, -1), mt, .3, col); bm(P(0, top + 1.5, -5), mt, .3, col); rope(mt, T, .12); hook(T); if (this.plan.sky.air_?.night > .3) for (const v of [T, add(mt, [0, .5, 0])]) mesh.hex(boxPts(v, [.7, .7, .7]), [255, 60, 40], MAT.lamp[0], [0, 1, 0]);
     } else if (k.type === 'tread') { // 踏み車クレーン
       const T = P(0, top, r), wr = k.wheel || 2.1, w = '#8d6a42', m = 'wood'; for (const [u, v] of [[-1.4, -1.6], [1.4, -1.6], [1.4, 1.4], [-1.4, 1.4]]) { bm(P(u, base, v), P(u * .25, base + H * .55, v * .2), .24, w, m); bm(P(u, base + .15, v), P(-u, base + .15, v), .24, w, m); bm(P(u, base + .15, v), P(u, base + .15, -v), .24, w, m); }
       const J = P(0, base + H * .5, 0); bm(J, T, .34, w, m); bm(P(0, base, -.2), P(0, base + H * .72, -.2), .34, w, m); rope(P(0, base + H * .72, -.2), T, .06); const C = P(0, base + wr + .25, -2.2 - wr * .3), n = 12, rot = busy ? c * 1.3 : 0;
       for (const u of [-.55, .55]) for (let i = 0; i < n; i++) { const q = i / n * 6.283 + rot, q2 = (i + 1) / n * 6.283 + rot, o = g => add(C, add([fz * u, Math.sin(g) * wr, -fx * u], [fx * Math.cos(g) * wr, 0, fz * Math.cos(g) * wr])); bm(o(q), o(q2), .14, w, m); if (i % 3 === 0) bm(add(C, [fz * u, 0, -fx * u]), o(q), .09, w, m); }
-      this.person(C[0], C[1] - wr + .05, C[2], a, c * 6, 1, idx + 70); rope(C, P(0, base + H * .72, -.2)); hook(T);
+      if (this.on) this.person(C[0], C[1] - wr + .05, C[2], a, c * 6, 1, idx + 70); rope(C, P(0, base + H * .72, -.2)); hook(T);
     } else if (k.type === 'gin') { // 二又
-      const w = '#94704a', T = P(0, top, r); bm(P(-1.6, base, r * .35), T, .2, w, 'wood'); bm(P(1.6, base, r * .35), T, .2, w, 'wood'); rope(T, P(0, base, -H * .7)); rope(T, P(-3, base, -H * .55)); rope(T, P(3, base, -H * .55)); mesh.cyl(P(-1.2, base + .8, r * .3), P(1.2, base + .8, r * .3), .16, .16, rgb(w), 3, 8); for (const u of [-1.9, 1.9]) this.person(...P(u, base, r * .3 - .5), a, c * 5, 0, idx + 80 + u); hook(T);
+      const w = '#94704a', T = P(0, top, r); bm(P(-1.6, base, r * .35), T, .2, w, 'wood'); bm(P(1.6, base, r * .35), T, .2, w, 'wood'); rope(T, P(0, base, -H * .7)); rope(T, P(-3, base, -H * .55)); rope(T, P(3, base, -H * .55)); mesh.cyl(P(-1.2, base + .8, r * .3), P(1.2, base + .8, r * .3), .16, .16, rgb(w), 3, 8); if (this.on) for (const u of [-1.9, 1.9]) this.person(...P(u, base, r * .3 - .5), a, c * 5, 0, idx + 80 + u); hook(T);
     } else if (k.type === 'crawler') {
       const col = k.color || '#d9a12c'; for (const u of [-1.9, 1.9]) mesh.hex(boxPts(P(u, base + .55, 0), [.9, 1.1, 6.4], a), rgb('#2d3032'), 0); mesh.hex(boxPts(P(0, base + 2, -1.3), [3.2, 2, 5.4], a), rgb(col), 0); mesh.hex(boxPts(P(-1.1, base + 2.3, 1.8), [1.1, 1.9, 1.5], a), rgb('#3d5560'), 0);
       const p0 = P(0, base + 2, 1.4), T = P(0, base + Math.sqrt(Math.max(9, H * H - (r - 1) ** 2)), r); lattice(p0, T, 1.1, col, 10); rope(P(0, base + 5, -3), T, .09); bm(P(0, base + 3, -2), P(0, base + 5, -3), .2, col); hook(T);
@@ -196,4 +233,6 @@ export class Actors {
     }
   }
 }
+const track = pts => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2])); return { pts, cum, L: cum.at(-1) }; };
+const along = ({ pts, cum }, s) => { let i = 1; while (i < pts.length - 1 && cum[i] < s) i++; const a = pts[i - 1], b = pts[i] || a, f = clamp((s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), 0, 1); return [mix(a[0], b[0], f), 0, mix(a[2], b[2], f), Math.atan2(b[0] - a[0], b[2] - a[2])]; };
 const e_len = (tr, d) => tr.e.long ? d[2] * .72 : 1.5, plan_drop = (p, e) => e.v0 === undefined ? 0 : p.mesh.aux[e.v0 * 2];

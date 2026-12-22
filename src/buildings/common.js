@@ -19,7 +19,7 @@ export function wall(p, m, a, b, y0, y1, th, o = {}) {
 }
 export const tree = (p, x, z, s = 1) => p.group({ anchor: true, walk: false }, () => {
   p.cyl('wood', [x, 0, z], [x, 2.4 * s, z], .2 * s, .13 * s, { c: '#5d4a34', n: 6 });
-  for (const [dx, y, dz, r] of [[0, 3.4, 0, 1.7], [.8, 2.9, .4, 1.15], [-.7, 3, -.6, 1.2], [.1, 4.5, -.1, 1.15]]) { p.cyl('plain', [x + dx * s, (y - r * .75) * s, z + dz * s], [x + dx * s, y * s, z + dz * s], r * .5 * s, r * s, { c: '#4e6a37', n: 8 }); p.cyl('plain', [x + dx * s, y * s, z + dz * s], [x + dx * s, (y + r * .8) * s, z + dz * s], r * s, r * .3 * s, { c: '#5a7a3f', n: 8 }); }
+  for (const [dx, y, dz, r] of [[0, 3.4, 0, 1.7], [.8, 2.9, .4, 1.15], [-.7, 3, -.6, 1.2], [.1, 4.5, -.1, 1.15]]) { p.cyl('leaf', [x + dx * s, (y - r * .75) * s, z + dz * s], [x + dx * s, y * s, z + dz * s], r * .5 * s, r * s, { c: '#4e6a37', n: 8 }); p.cyl('leaf', [x + dx * s, y * s, z + dz * s], [x + dx * s, (y + r * .8) * s, z + dz * s], r * s, r * .3 * s, { c: '#5a7a3f', n: 8 }); }
 });
 // 作業小屋と資材置き場
 export function yard(p, name, x, z, kind) {

@@ -21,7 +21,7 @@
     <section class="info">
       <h2 id="name"></h2><p id="sub"></p><p id="spec"></p>
     </section>
-    <section class="now" aria-live="off"><p id="date"></p><ul id="active"></ul></section>
+    <section class="now" aria-live="off"><p id="date"></p><p class="when"><b id="hour"></b><span id="sky"></span><span id="shift"></span></p><ul id="active"></ul></section>
     <div class="tools">
       <button id="cut" aria-pressed="false">断面</button><button id="spin" aria-pressed="true">自動回転</button><button id="tags" aria-pressed="true">名札</button><button id="follow" aria-pressed="false">作業員を追う</button><button id="home">視点を戻す</button>
     </div>
@@ -34,6 +34,7 @@
       <button id="play" class="main">一時停止</button><button id="reset">最初から</button>
       <button id="prev" title="前の工程へ">前の工程</button><button id="next" title="次の工程へ">次の工程</button>
       <label>速度 <select id="speed" title="1×は人が実際に歩き、運ぶ速さ"></select></label>
+      <button id="hush" aria-pressed="true" title="無人になる夜と荒天を1024×以上で送る">夜を早送り</button>
       <span class="crew">人数 <button id="minus" aria-label="人数を減らす">−</button><b id="crew"></b><button id="plus" aria-label="人数を増やす">＋</button></span>
       <span class="stat" id="stat"></span>
     </div>

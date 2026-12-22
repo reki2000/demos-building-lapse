@@ -40,6 +40,7 @@ export const MAT = {
   brick: [5, '#a9614a'], kawara: [6, '#6d747a'], slate: [7, '#5d6674'], concrete: [8, '#aaa9a3'], steel: [9, '#8b4a38'],
   glass: [10, '#7fa3b5'], ground: [11, '#8b9a62'], soil: [12, '#8d6f4d'], water: [13, '#4b8797'], stained: [14, '#5577aa'],
   tile: [15, '#b4614a'], mega: [16, '#cfb789'], metal: [17, '#8b9296'], cloth: [18, '#e6dcc4'], ishigaki: [19, '#a09a8c'], asphalt: [20, '#55585a'],
+  lamp: [21, '#3d4c55'], leaf: [22, '#5a7a3f'],
 };
 const rgbCache = new Map();
 export function rgb(hex) {
