@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stonework 9 — 石造りの塔・作業員建築シミュレータ</title>
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<div class="shell">
+<header><div><div class="eyebrow">WORKSITE SIMULATION / 001</div><h1>Stonework <span style="font-family:system-ui;font-size:.55em;vertical-align:middle;color:#c9c8b4">石造りの塔</span></h1></div><div class="header-right">採石場・製材所・手押し車・滑車・組積造<br>採石・製材からアーチ、足場、天井、建具の完成まで、すべて作業員が建築</div></header>
+<div class="layout">
+<main class="main">
+<div class="scene-wrap"><canvas id="world" width="1080" height="680" aria-label="作業員が石造りの塔を建設するアニメーション"></canvas><div class="site-label" id="label-quarry">採石場</div><div class="site-label" id="label-stone">石材デポ</div><div class="site-label" id="label-sawmill">製材所</div><div class="site-label" id="label-timber">木材デポ</div><div class="scene-top"><span class="scene-pill" id="scene-stage">01 / FOUNDATION</span><span class="scene-note" id="scene-action">基礎を準備しています</span></div><div class="scene-tip">ドラッグ：回転 · ホイール／ピンチ：ズーム · クリック：作業員</div><div class="scene-actions"><button id="fullscreen" type="button" aria-pressed="false" title="全画面表示に切り替え">⛶ 全画面表示</button></div><div class="scene-bottom" id="live-status">WEBGL / DEPTH TEST</div></div>
+<div class="bottom">
+<div class="row progress-head"><span>建築進捗</span><strong id="percent">0.0%</strong></div><div class="track"><div id="fill"></div></div>
+<div class="timeline"><label for="seek">工事を巻き戻す</label><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="建設進捗を指定" /><output id="seeklabel">0%</output></div>
+<div class="controls"><button class="primary" id="play">❚❚ 一時停止</button><button id="reset">↺ 最初から</button><button id="structure" aria-pressed="false" title="床板を一時的に隠して梁を見ます">天井の構造を見る</button><button id="zoom" aria-pressed="false" title="塔の建設作業を拡大します">塔を拡大</button><div class="speedset" id="speedset" aria-label="再生速度"><button data-speed="1">1×</button><button data-speed="4">4×</button><button class="active" data-speed="12">12×</button><button data-speed="32">32×</button><button data-speed="128">128×</button></div><div class="chapters" aria-label="工程へ移動"><span>工程へ移動</span><button data-chapter="FOUNDATION">基礎</button><button data-chapter="ARCH_STONES">入口アーチ</button><button data-chapter="ROOF_BEAMS">梁と床</button><button data-chapter="DOOR_FRAME">建具</button><button data-chapter="end">完成</button></div></div>
+</div>
+</main>
+<aside class="sidebar">
+<section><div class="section-title">建築の状態</div><div class="stats"><div class="stat"><small>完了した作業数</small><strong id="blocks">0</strong><span class="unit" id="total">/ 0</span></div><div class="stat"><small>仮想経過時間</small><strong id="simtime">0</strong><span class="unit">分</span></div><div class="stat"><small>作業中の人数</small><strong id="active">0</strong><span class="unit">人</span></div><div class="stat"><small>積み上げた段数</small><strong id="courses">0</strong><span class="unit">/ 21</span></div><div class="stat"><small>滑車で運んだ資材</small><strong id="hoisted">0</strong><span class="unit">個</span></div><div class="stat"><small>デポの石材</small><strong id="depot">0</strong><span class="unit">個</span></div><div class="stat"><small>採石場から搬入</small><strong id="quarried">0</strong><span class="unit">個</span></div><div class="stat"><small>木材デポ</small><strong id="lumber">0</strong><span class="unit">本・枚</span></div><div class="stat"><small>梁の設置</small><strong id="beams">0</strong><span class="unit" id="beamtotal">/ 0</span></div><div class="stat"><small>床板の敷設</small><strong id="planks">0</strong><span class="unit" id="planktotal">/ 0</span></div><div class="stat"><small>入口アーチの迫石</small><strong id="archstones">0</strong><span class="unit">/ 9</span></div><div class="stat"><small>回収した仮設材</small><strong id="recovered">0</strong><span class="unit">本</span></div></div></section>
+<section><div class="section-title">工事工程</div><div id="stages"></div></section>
+<section><div class="section-title">現場の設定</div><div class="count-row"><span style="font-size:12px;color:#e8ece7">作業員の人数</span><div class="stepper"><button id="minus" aria-label="作業員を減らす">−</button><output id="count">5</output><button id="plus" aria-label="作業員を増やす">＋</button></div></div><p class="hint">人数変更は現在の施工状況を保ち、次の作業から反映されます。</p></section>
+<section><div class="section-title">作業員の追跡</div><div class="worker-inspector" id="inspector"><b>作業員を選択</b><p>クリックで作業員を追跡、ドラッグで視点回転、ホイールで拡大できます。</p></div></section>
+<section><div class="section-title">現場の最新作業</div><div class="activity" id="activity"></div></section>
+<section><div class="section-title">作業員の行動</div><div class="legend"><div><span class="dot" style="background:#e6ad5e"></span>石切り場から手押し車でデポへ補充</div><div><span class="dot" style="background:#b8e6c5"></span>デポで石を持ち、通路・はしごを移動</div><div><span class="dot" style="background:#d7a7e6"></span>滑車係へ石を手渡し、吊り上げる</div><div><span class="dot" style="background:#ebd9a2"></span>石積み、足場の組立・撤去</div><div><span class="dot" style="background:#bd9868"></span>製材所から梁と床板を運搬し、天井を組み立てる</div></div></section>
+</aside></div>
+<footer><span>採石・製材 → 石積み → アーチの仮枠と迫石 → 梁・床板・点検口 → 扉・旗 → 足場・滑車の撤去。</span><span>Stonework 9 · WebGL only · 深度バッファによる遮蔽 · オフライン対応</span></footer>
+</div>
+<script src="main.js"></script>
+</body>
+</html>
