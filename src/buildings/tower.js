@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { SKY, yard, tree } from './common.js';
 const S = Math.sin, C = Math.cos;
 export default () => {
-  const p = new Plan({ id: 'tower', name: '石造りの塔', sub: '中世ヨーロッパの物見塔 · 八角形平面', spec: '高さ 18.3 m · 壁厚 1.5〜1.2 m · 4層', start: '3月着工', size: 24, height: 20, crew: 14, era: 'old', cam: { yaw: .55, pitch: .3, dist: 54, target: [0, 9, 0] }, env: { ...SKY.temperate, sun: [.62, .62, .5], site: [0, 0, 12, 12], g1: '#5f7a3c', g2: '#8b9455', dirt: '#a08a66' }, cut: [0, 9] });
+  const p = new Plan({ id: 'tower', name: '石造りの塔', sub: '中世ヨーロッパの物見塔 · 八角形平面', spec: '高さ 18.3 m · 壁厚 1.5〜1.2 m · 4層', start: '3月着工', size: 24, height: 20, crew: 24, era: 'old', cam: { yaw: .55, pitch: .3, dist: 54, target: [0, 9, 0] }, env: { ...SKY.temperate, sun: [.62, .62, .5], site: [0, 0, 12, 12], g1: '#5f7a3c', g2: '#8b9455', dirt: '#a08a66' }, cut: [0, 9] });
   const R = 4.6, cr = .4, lv = [0, 4.4, 8.4, 12.4, 16.4], T = Math.tan(Math.PI / 8);
   const at = (i, s, r) => { const a = i * Math.PI / 4; return [S(a) * r + C(a) * s, C(a) * r - S(a) * s]; };
   // 壁の一辺 i の石。外周・内周の留めを共有するので角が必ず閉じる。

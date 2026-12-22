@@ -15,8 +15,8 @@ vec3 rx(vec3 p,float y0,float a){ float c=cos(a),s=sin(a); p.y-=y0; p=vec3(p.x,c
 void person(inout vec3 p, inout vec3 n, float part){
   float ph=iRot.y, pose=iRot.z, sw=sin(ph), a=0.;
   if(part==1.) a=pose==1.||pose==2.?sw*.55:.0; if(part==2.) a=pose==1.||pose==2.?-sw*.55:.0;
-  if(part==3.) a=pose==1.?-sw*.5:pose==2.?-1.25:pose==3.?-1.35:-1.05-.55*sw;
-  if(part==4.) a=pose==1.?sw*.5:pose==2.?-1.25:pose==3.?-1.35:-1.05-.55*sin(ph+.6);
+  if(part==3.) a=pose==1.?-sw*.5:pose==2.?-1.25:pose==3.?-1.35:pose==4.?0.:-1.05-.55*sw;
+  if(part==4.) a=pose==1.?sw*.5:pose==2.?-1.25:pose==3.?-1.35:pose==4.?0.:-1.05-.55*sin(ph+.6);
   if(part==1.||part==2.){ p=rx(p,.86,a); n=rx(n,0.,a); } if(part==3.||part==4.){ p=rx(p,1.4,a); n=rx(n,0.,a); }
   float lean=pose==2.?.38:pose==0.?.16+.1*sw:.03; if(part==0.||part>=3.){ p=rx(p,.86,lean); n=rx(n,0.,lean); }
   p*=iPos.w; float c=cos(iRot.x),s=sin(iRot.x); mat2 m=mat2(c,-s,s,c); p.xz=m*p.xz; n.xz=m*n.xz; p+=iPos.xyz;

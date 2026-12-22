@@ -20,6 +20,6 @@ for (const n of names) {
   for (const h of [...p.hauls.flatMap(h => h.during), ...p.cranes.flatMap(c => [c.from[0], c.to?.[0], ...(c.serves || [])])]) if (h && !p.byId[h]) errs.push('未定義の工程 ' + h);
   for (const q of p.phases) if (!E.some(e => e.ph === q || e.rm === q.id) && !p.dyns.length && !q.fixed) errs.push('空の工程 ' + q.id);
   if (p.els.some(e => e.tr < e.t1 && e.tr < EVER)) errs.push('取付前に撤去される部材: ' + [...new Set(p.els.filter(e => e.tr < e.t1).map(e => `${e.ph?.id}→${e.rm}`))]);
-  console.log(`${errs.length ? 'NG' : 'OK'} ${n}: 部材 ${E.length}, 工程 ${p.phases.length}, 頂点 ${p.mesh.nv}, 工期 ${(p.total / 365).toFixed(2)}年`); for (const e of errs) console.log('   ' + e); bad += errs.length;
+  console.log(`${errs.length ? 'NG' : 'OK'} ${n}: 部材 ${E.length}, 工程 ${p.phases.length}, 頂点 ${p.mesh.nv}, 工期 ${(p.workdays / 365).toFixed(2)}年, 1×で ${(p.total / 3600).toFixed(1)}時間`); for (const e of errs) console.log('   ' + e); bad += errs.length;
 }
 process.exit(bad ? 1 : 0);

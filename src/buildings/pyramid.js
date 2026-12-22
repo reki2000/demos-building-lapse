@@ -1,9 +1,9 @@
 import { Plan } from '../engine/plan.js';
-import { boxPts, clamp, rand } from '../engine/geom.js';
+import { MAT, boxPts, clamp, rand } from '../engine/geom.js';
 import { SKY } from './common.js';
 export default () => {
   const HB = 115.17, H = 146.6, N = 48, dh = H / N, face = y => HB * (1 - y / H), cap = '#e9e0c8', core = '#c9ad7c';
-  const p = new Plan({ id: 'pyramid', name: '大ピラミッド', sub: 'ギザ · クフ王 · 紀元前26世紀', spec: '底辺 230.3 m · 高さ 146.6 m · 石材 約230万個', start: '運搬路の形は諸説あり、直線＋巻き付き型で再現', size: 265, height: 150, crew: 260, era: 'egypt', cam: { yaw: .62, pitch: .3, dist: 560, target: [0, 38, 30] }, env: { ...SKY.desert, sun: [-.62, .62, .5], site: [0, 30, 170, 210], g1: '#c7a46b', g2: '#d8bb82', dirt: '#cdb07a' }, cut: [0, 0, .4] });
+  const p = new Plan({ id: 'pyramid', name: '大ピラミッド', sub: 'ギザ · クフ王 · 紀元前26世紀', spec: '底辺 230.3 m · 高さ 146.6 m · 石材 約230万個', start: '運搬路の形は諸説あり、直線＋巻き付き型で再現', size: 265, height: 150, crew: 1100, multi: 2, foot: [-121, 121, -121, 121], slope: true, era: 'egypt', cam: { yaw: .62, pitch: .3, dist: 560, target: [0, 38, 30] }, env: { ...SKY.desert, sun: [-.62, .62, .5], site: [0, 30, 170, 210], g1: '#c7a46b', g2: '#d8bb82', dirt: '#cdb07a' }, cut: [0, 0, .4] });
   // 内部の部屋 (断面 x=0 で見える)。すべて本来の高さに合わせる。
   p.place('南の石切場', 40, 330); p.place('作業員の町', 215, 230); p.place('河岸の荷揚げ場', 300, 60);
   for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if (rand(i, j) > .2) p.box('mega', [-20 + i * 15, -.2 + rand(i, j, 4) * 1.6, 296 + j * 12], [12, 3 + rand(j, i) * 3, 9], { anchor: true, c: '#b99b66', walk: false });
@@ -46,16 +46,19 @@ export default () => {
   G('s14', 14, 'ashlar', [0, 42.3, -10.8], [13, 1.1, 13.6]); for (const s of [-1, 1]) { G('s14', 14.3, 'ashlar', [s * 5.25, 45.9, -10.8], [.5, 6.2, 11]); G('s14', 14.3, 'ashlar', [0, 45.9, -10.8 + s * 5.5], [10.6, 6.2, .6]); }
   for (let q = 0; q < 5; q++) { for (let j = 0; j < 6; j++) G('s14', 16 + q * .8, 'ashlar', [-4.4 + j * 1.76, 49.8 + q * 2.5, -10.8], [1.7, 1.5, 11.4]); for (const s of [-1, 1]) G('s14', 16.1 + q * .8, 'ashlar', [0, 51.3 + q * 2.5, -10.8 + s * 5.3], [10.8, 1.5, .8]); } for (const s of [-1, 1]) p.prism('mega', [[-5.4, 61.6, -10.8 + s * 5.7], [-5.4, 64.8, -10.8], [-5.4, 63.4, -10.8], [-5.4, 60.4, -10.8 + s * 5.2]], [10.8, 0, 0], { ph: 's14', k: 20.4, walk: false, c: '#dccfae' });
 
-  p.phase('dress', '化粧仕上げ・運搬路の撤去', '頂上から下へ、盛土を崩しながら化粧石の余肉を削り、白く平らな斜面に磨き上げる', 1100, { crew: 8, par: 30 });
+  p.phase('dress', '化粧仕上げ・運搬路の撤去', '頂上から下へ、盛土を崩しながら化粧石の余肉を削り、白く平らな斜面に磨き上げる', 1100, { ramp: false, crew: 8, par: 30 });
   for (let i = N - 2; i >= 0; i--) { const y0 = i * dh, y1 = y0 + dh, f0 = face(y0) + .12, f1 = face(y1) + .12, m = Math.max(1, Math.round(2 * f0 / 20)); for (let sd = 0; sd < 4; sd++) for (let j = 0; j < m; j++) { const pt = (uu, v, y) => { const [x, z] = map(sd, uu, v); return [x, y, z]; }, u = (q, f) => -f + 2 * f * q / m; p.hex('ashlar', [pt(u(j, f0), f0, y0), pt(u(j + 1, f0), f0, y0), pt(u(j + 1, f0), f1 - 1, y0), pt(u(j, f0), f1 - 1, y0), pt(u(j, f1), f1, y1), pt(u(j + 1, f1), f1, y1), pt(u(j + 1, f1), f1 - 1, y1), pt(u(j, f1), f1 - 1, y1)], { k: N - i, c: cap, jit: .025, walk: false, drop: .01 }); } }
-  p.phase('temple', '葬祭殿・周壁', '東側に葬祭殿を建て、周壁と参道でナイル側の河岸神殿につなぐ', 420, { crew: 4, par: 12, from: [['dress', .7, 0]] });
+  p.phase('temple', '葬祭殿・周壁', '東側に葬祭殿を建て、周壁と参道でナイル側の河岸神殿につなぐ', 420, { ramp: false, crew: 4, par: 12, from: [['dress', .7, 0]] });
   const R = HB + 14; for (let i = 0; i < 26; i++) for (let sd = 0; sd < 4; sd++) { const u = -R + (i + .5) * 2 * R / 26, [x, z] = map(sd, u, R); if (sd === 1 && Math.abs(z) < 14) continue; p.box('ashlar', [x, 3.5, z], sd % 2 ? [3, 7, 2 * R / 26] : [2 * R / 26, 7, 3], { c: '#e3d9bf', drop: 0, k: 3 }); }
   for (let i = 0; i < 22; i++) p.box('mega', [HB + 58 + i * 8, .9, 0], [8, 1.8, 9], { c: '#d6c598', k: 1 }); for (const [x, z, a, b] of [[HB + 33, -24, 38, 3], [HB + 33, 24, 38, 3], [HB + 15.5, 0, 3, 45], [HB + 52, -15, 3, 21], [HB + 52, 15, 3, 21]]) p.box('ashlar', [x, 4, z], [a, 8, b], { c: '#e3d9bf', k: 2, drop: 0 }); for (let i = 0; i < 5; i++) for (const z of [-15, 15]) p.box('ashlar', [HB + 21 + i * 6.5, 3.5, z], [2.2, 7, 2.2], { c: '#a4695a', k: 2.5 }); p.box('ashlar', [HB + 33, 8.4, -19.5], [36, 1, 11], { c: '#dccfae', k: 5 }); p.box('ashlar', [HB + 33, 8.4, 19.5], [36, 1, 11], { c: '#dccfae', k: 5 });
 
-  // そり運搬の経路は、その時点の作業面の高さに追従する
-  const lvl = t => { for (const [a, b] of stage) { const q = p.byId['s' + a]; if (t < q.t1) return a + (b - a) * clamp((t - q.t0) / q.dur, 0, 1); } return N; };
-  const path = t => { const L = lvl(t), l = Math.min(Math.floor(L), RH), y = Math.max(.35, l * dh), out = [[36, 0, 300], [30, 0, Math.min(290, face(y) + y / SL + 12)], [30, y, face(y) + 1]]; if (L > RH) { for (const g of spiral) { if (g.i >= Math.floor(L)) break; const w = 3.5, [x, z] = map(g.side, g.b, face(g.y1) + w); if (out.length === 3) { const [x0, z0] = map(g.side, g.a, face(g.y0) + w); out.push([x0, g.y0 + .1, z0]); } out.push([x, g.y1 + .1, z]); } } else out.push([10, y, face(y) - 20], [-30, y, face(y) - 60]); return out; };
-  p.hauls.push({ kind: 'sledge', n: 9, team: 20, path, during: ids, load: '#cdb488', mat: 'mega', speed: 2.6 }, { kind: 'sledge', n: 4, team: 24, path: [[300, 0, 40], [200, 0, 150], [100, 0, 190], [40, 0, 235]], during: ids, load: cap, mat: 'ashlar', speed: 2.6 }, { kind: 'carry', n: 50, path: [[190, 0, 210], [120, 0, 200], [60, 0, 150]], during: ['level', 'dress', 'temple', ...ids], load: '#b99665', mat: 'soil', speed: 2 });
+  // 運搬路は、据える段の作業面まで上がる。直線路の先は斜面沿いの道へ続く
+  p.ramp = (day, e) => {
+    const n = Math.max(0, Math.round(e.lo[1] / dh)) + (e.soil || e.mat === MAT.soil[0] ? 0 : 1), l = Math.min(n, RH), y = l * dh, out = [[30, .05, face(y) + y / SL + 3], [30, y + .08, face(y) - 1]];
+    if (n > RH) for (const g of spiral) { if (g.i >= n) break; const at = (u, v) => { const [x, z] = map(g.side, u, face(v) + 3.5); return [x, v + .1, z]; }; if (out.length === 2) out.push(at(g.a, g.y0)); out.push(at(g.b, g.y1)); }
+    return out;
+  };
+  p.hauls.push({ kind: 'sledge', n: 9, team: 20, path: [[36, 0, 300], [32, 0, 291]], during: ids, load: '#cdb488', mat: 'mega', speed: 2.6 }, { kind: 'sledge', n: 4, team: 24, path: [[300, 0, 40], [200, 0, 150], [110, 0, 270], [34, 0, 291]], during: ids, load: cap, mat: 'ashlar', speed: 2.6 }, { kind: 'carry', n: 50, path: [[190, 0, 210], [150, 0, 170], [124, 0, 124]], during: ['level', 'sub', 'dress', 'temple'], load: '#b99665', mat: 'soil', speed: 2 });
   p.meta.done = '完成。約4,000年にわたり世界一の高さを保った';
   return p.finish();
 };

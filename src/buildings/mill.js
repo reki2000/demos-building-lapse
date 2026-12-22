@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { MAT, rgb, beamPts, boxPts, norm, sub, clamp } from '../engine/geom.js';
 import { SKY, yard, tree, wall } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 12, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
+  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 16, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
   const X0 = -5, X1 = 2.6, Z = 3, WX = 3.95, AY = 1.75, WR = 2.3, WZ = 0, y1 = 3.2, y2 = 5.6, oak = '#7d5735', LY = 4.42;
   yard(p, '木工場（水車大工）', -12, 5, 'wood'); yard(p, '石置き場', -12, -6, 'stone');
   for (const [x, z, s] of [[-20, -13, 1.4], [-22, 9, 1.2], [21, -12, 1.5], [22, 7, 1.2], [-5, -20, 1.3], [19, 19, 1.1], [-14, 18, 1]]) tree(p, x, z, s);
@@ -36,8 +36,8 @@ export default () => {
   p.phase('infill', '2階外壁の板張り', '粉じんと湿気を逃がすため、上階は板を縦に張る', 8, { crew: 4 });
   for (const b of bays) p.group({ walk: false, drop: .3 }, () => { const n = 7, y = (y0 + y2) / 2, h = y2 - y0; for (let i = 0; i < n; i++) { const u = b.a + (i + .5) * (b.b - b.a) / n, q = b.P(u, y), wd = (b.b - b.a) / n - .01, mid = b.win && i > 1 && i < 5; const put = (yy, hh) => { const c = [...q]; c[1] = yy; if (b.f) c[2] += b.s * .11; else c[0] += b.s * .11; p.box('wood', c, b.f ? [wd, hh, .04] : [.04, hh, wd], { c: '#94724b' }); }; if (mid) { put(y0 + .35, .7); put(y2 - .2, .4); } else put(y, h); } });
   for (const x of [X0 + .1, X1 - .1]) p.prism('wood', [[x - .05, y2, -Z], [x - .05, y2, Z], [x - .05, ry(0) - .22, 0]], [.1, 0, 0], { c: '#94724b', walk: false });
-  p.phase('shaft', '水車軸の据え付け', '一本もののオーク軸に鉄の輪とジャーナルをはめ、両側の軸受に落とし込む', 6, { crew: 4, par: 2 });
-  p.phase('wheel', '水車の組み立て', '腕木・輪板・水受け箱を、重さが偏らないよう向かい合わせに取り付ける', 16, { crew: 4 });
+  p.phase('shaft', '水車軸の据え付け', '一本もののオーク軸に鉄の輪とジャーナルをはめ、両側の軸受に落とし込む', 6, { at: [[0, 0, -.5], [5, 1.5, .5]], crew: 4, par: 2 });
+  p.phase('wheel', '水車の組み立て', '腕木・輪板・水受け箱を、重さが偏らないよう向かい合わせに取り付ける', 16, { at: [[3.4, -.5, -2.3], [4.5, 3, 2.3]], crew: 4 });
   p.phase('gear', '歯車と石臼', '縦歯車から小歯車で回転を速め、直径1.2 mの上臼を回す', 14, { crew: 4 });
   p.box('wood', [-.3, .9, 1.15], [.3, 1.8, .3], { c: oak }); p.box('wood', [-.3, .9, -1.15], [.3, 1.8, .3], { c: oak }); p.box('wood', [-.3, 1.4, 0], [.3, .24, 2.3], { c: oak });
   p.cyl('ashlar', [.55, y1 + .34, 0], [.55, y1 + .62, 0], .62, .62, { n: 20, c: '#b5ad9d' });
@@ -51,7 +51,7 @@ export default () => {
   p.phase('strip', '足場の解体', '足場を上から外し、丸太を次の現場へ回す', 3, { crew: 4 });
   p.phase('water', '通水・試運転', '水門を少しずつ開け、樋の漏れと水車の釣り合いを確かめる', 6, { crew: 2, par: 2 });
   p.box('water', [WX, 3.6, pz], [8.2, .9, 8.2], { drop: 0, walk: false, k: 0 }); for (let i = 0; i < 5; i++) p.box('water', [WX, LY + .07, -12.6 + (i + .5) * 2.4], [.96, .3, 2.4], { drop: 0, walk: false, k: 1 + i }); for (let i = 0; i < 6; i++) p.box('water', [WX, -.72, -2.8 + (i + .5) * 3.36], [1.5, .36, 3.36], { drop: 0, walk: false, k: 7 + i }); p.box('water', [8.7, -.72, 16.5], [7.8, .36, 1.7], { drop: 0, walk: false, k: 14 });
-  p.phase('run', '製粉開始', '毎分およそ8回転の水車が、歯車を介して石臼を回す', 14, { fixed: true, crew: .5 });
+  p.phase('run', '製粉開始', '毎分およそ8回転の水車が、歯車を介して石臼を回す', 14, { rest: 90, fixed: true, crew: .5 });
   // 水車と歯車は回転するので毎フレーム生成する
   p.dyns.push((mesh, t, c, act) => {
     const G = (id, n) => { const q = p.byId[id]; return clamp((t - q.t0) / q.dur, 0, 1) * n; }, run = p.byId.water.t0 + p.byId.water.dur * .55, on = t > run, a0 = on ? (c * .84) : 0, bm = (a, b, w, h, col, m = 'wood') => mesh.hex(beamPts(a, b, w, h), rgb(col), MAT[m][0], norm(sub(b, a)));
