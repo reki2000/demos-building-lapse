@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { MAT, rgb, beamPts, boxPts, norm, sub, clamp } from '../engine/geom.js';
 import { SKY, yard, tree, wall } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 16, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
+  const p = new Plan({ id: 'mill', name: '水車小屋', sub: '上掛け水車の製粉所 · 石造1階＋木造2階', spec: '水車径 4.6 m · 落差 4.4 m · 棟高 9.5 m', start: '渇水期の8月着工', size: 25, height: 13, crew: 16, month: 8, days: 8, era: 'old', cam: { yaw: .95, pitch: .33, dist: 37, target: [1.5, 2.8, 0] }, env: { ...SKY.temperate, sun: [.72, .6, .36], site: [0, 0, 8, 7], g1: '#557838', g2: '#80924b', dirt: '#988460', stream: [14.5, .8, 0, 2.6] }, cut: [2, 5] });
   const X0 = -5, X1 = 2.6, Z = 3, WX = 3.95, AY = 1.75, WR = 2.3, WZ = 0, y1 = 3.2, y2 = 5.6, oak = '#7d5735', LY = 4.42;
   yard(p, '木工場（水車大工）', -12, 5, 'wood'); yard(p, '石置き場', -12, -6, 'stone');
   for (const [x, z, s] of [[-20, -13, 1.4], [-22, 9, 1.2], [21, -12, 1.5], [22, 7, 1.2], [-5, -20, 1.3], [19, 19, 1.1], [-14, 18, 1]]) tree(p, x, z, s);
