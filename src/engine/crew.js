@@ -7,6 +7,8 @@ export const WALK = 1.4;
 const LOADED = 1.1, LADDER = 3, LIFT = .8, WOOD = MAT.wood[0], LONG = new Set([WOOD, MAT.steel[0], MAT.metal[0]]);
 const HEAVY = new Set(['ashlar', 'marble', 'rubble', 'brick', 'concrete', 'soil', 'mega', 'plaster', 'ishigaki'].map(k => MAT[k][0]));
 const HOIST = { tower: 3, crawler: 2, tread: .9, gin: .8, steam: 1.6 };
+// 実際の巻き上げの速さ (m/秒)。手間に余裕があれば、この速さでゆっくり揚げる
+export const WIND = { tower: 1.4, crawler: .7, tread: .22, gin: .18, steam: .45 };
 export const plen = l => { let s = 0; for (let i = 1; i < l.length; i++) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]); return s; };
 
 class Heap { // 早く手が空く順
@@ -91,7 +93,7 @@ export function assign(plan) {
     for (const k of cranes) {
       if (k.move && day >= k.d0) [k.x, k.z] = k.move(day); if (day < k.d0 - 1e-9 || day >= k.d1 || k.serves && !k.serves.includes(v.p.id)) continue; const mach = k.type === 'excavator' || k.type === 'rig';
       if (mach) { if ((k.type === 'excavator') === (!v.add && !!e.soil) && (!best || k.free < best.free)) best = k; continue; }
-      if (e.virtual || !v.add || e.soil || e.tag === 'scaffold' || e.hi[1] < 2.2 || e.vol < .1 || best && (best.type === 'rig' || best.type === 'excavator')) continue;
+      if (e.virtual || !v.add || e.soil || e.tag === 'scaffold' || e.hi[1] < 2.2 || e.vol < .1 && !(e.long && Math.max(...e.size) > 2.4) || best && (best.type === 'rig' || best.type === 'excavator')) continue;
       const d = Math.hypot(e.c[0] - k.x, e.c[2] - k.z), base = typeof k.base === 'function' ? k.base(day) : k.base || 0;
       if (d <= k.reach && d > k.reach * .1 && e.hi[1] < base + k.h + k.reach * .7 && (!best || k.free < best.free)) best = k;
     }
@@ -117,7 +119,7 @@ export function assign(plan) {
         const gap = sled ? m * .5 + 6 : cart ? 6 : 2.4;
         const tr = { e, add: v.add, far, up, goal, kind: h.kind, m: g.length, p, k, seed: (e.id || 0) * 7 + j * 3 + (v.add ? 0 : 1) };
         if (k) {
-          const ss = setters.slice().sort((a, b) => a.free - b.free).slice(0, 2), dy = Math.max(3, e.hi[1]), hv = HOIST[k.type], ho = 5 + dy / hv + 4, hs = slot(h, gap, Math.max(free + 3, k.free - out - 2, low - ho - out - 2, ss[1].free - out - 2), 3, Math.max(out + 3 + back, out + 2 + ho + work + 2 + dy / hv * .5)) + out + 2; c = hs + ho; end = c + Math.min(work, 150); k.free = end + 2 + dy / hv * .5;
+          const ss = setters.slice().sort((a, b) => a.free - b.free).slice(0, 2), dy = Math.max(3, e.hi[1]), h0 = dy / HOIST[k.type], hoist = clamp(work * .5, h0, Math.max(h0, dy / WIND[k.type])), ho = (k.reach > 18 ? 16 : 9) + hoist, ret = (k.reach > 18 ? 12 : 6) + Math.min(hoist * .8, dy / WIND[k.type] / 3), hs = slot(h, gap, Math.max(free + 3, k.free - out - 2, low - ho - out - 2, ss[1].free - out - 2), 3, Math.max(out + 3 + back, out + 2 + ho + work + ret)) + out + 2; c = hs + ho; end = c + Math.min(work, 150); k.free = end + ret;
           k.lifts.push({ t0: hs, tc: c, t1: end, tf: k.free, e, at: [k.x, k.z], base: typeof k.base === 'function' ? k.base(v.key) : k.base || 0 }); tr.T = [hs - 5 - out, hs - 2 - out, hs - 2, hs + 1, hs + 1 + back];
           end = c + work; ss.forEach((w, i) => { w.jobs.push({ t: Math.max(w.free, hs), end, tr: { e, set: true, p, seed: tr.seed + 11, m: 2, T: [hs, hs, hs, end, end] }, i }); w.free = Math.max(w.free, end); });
         } else if (v.add) { c = slot(h, gap, Math.max(free + 3, low - out), 3, out + work + back) + out; end = c + work; tr.T = [c - out - 3, c - out, c, end, end + back]; }
@@ -134,7 +136,8 @@ export function assign(plan) {
   for (const e of plan.els) { if (e.ph) { e.t0 = e.s0; e.t1 = e.trips > 1 ? e.s1 : Math.min(e.s1, e.s0 + 9); } if (e.rm) e.tr = e.sr; }
   let prev = 0; for (const p of plan.phases) { const dep = Math.max(0, ...p.from.filter(f => f[1] > .999).map(f => plan.byId[f[0]].t1)); p.t0 = Math.max(p.s0, dep); p.t1 = Math.max(p.s1, p.t0 + 1); p.dur = p.t1 - p.t0; p.tasks.sort((a, b) => a.t0 - b.t0); prev = Math.max(prev, p.t1); }
   plan.total = prev + 1; sky.close(plan.total);
-  for (const k of cranes) { const s = ([id, f = 0]) => { const p = plan.byId[id]; return p.t0 + p.dur * f; }; k.t0 = Math.min(s(k.from), k.lifts[0]?.t0 ?? 1e12); k.t1 = Math.max(k.to ? s(k.to) : plan.total, k.lifts.at(-1)?.t1 ?? 0); k.lifts.sort((a, b) => a.t0 - b.t0); }
+  for (const k of cranes) { const s = ([id, f = 0]) => { const p = plan.byId[id]; return p.t0 + p.dur * f; }; k.lifts.sort((a, b) => a.t0 - b.t0); const l = k.lifts, z = l.at(-1), D = 86400; // 使う前日に据え、使い終えた翌日に外す
+    if (!l.length) { k.t0 = k.t1 = 1e12; continue; } k.t0 = Math.min(l[0].t0, Math.max(s(k.from), l[0].t0 - D)); k.t1 = Math.max(z.tf ?? z.t1, Math.min(k.to ? s(k.to) : plan.total, (z.tf ?? z.t1) + D)); }
   for (const w of men) w.jobs.sort((a, b) => a.t - b.t);
   plan.men = men; plan.events = []; for (const e of plan.els) { if (e.ph) plan.events.push(e.t1); if (e.rm) plan.events.push(e.tr); } plan.events.sort((a, b) => a - b);
 }

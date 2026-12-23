@@ -61,6 +61,8 @@ export class Sky {
     const o = this.offs.find(o => total + 400 < o.b && total + 400 > o.a); if (!o) { const j = this.offs.findIndex(o => o.a > total); this.offs.splice(j, this.offs.length, { a: total + 900, b: total + DAY * 9, night: true }); }
   }
   off(t) { let lo = 0, hi = this.offs.length; while (lo < hi) { const m = (lo + hi) >> 1; this.offs[m].b <= t ? lo = m + 1 : hi = m; } const o = this.offs[lo]; return o && t >= o.a ? o : null; }
+  // t を含む作業時間帯 [始, 終]
+  shift(t) { const w = this.wins; let lo = 0, hi = w.length; while (lo < hi) { const m = (lo + hi) >> 1; w[m][1] <= t ? lo = m + 1 : hi = m; } return w[lo] && t >= w[lo][0] ? w[lo] : null; }
   worked(t) { const w = this.wins; let lo = 0, hi = w.length; while (lo < hi) { const m = (lo + hi) >> 1; w[m][1] <= t ? lo = m + 1 : hi = m; } return this.cum[lo] + (w[lo] ? Math.max(0, t - w[lo][0]) : 0); }
   when(t) { const s = t + this.s0, k = clamp(Math.floor(s / DAY), 0, this.days.length - 1); return { d: this.days[k], s: s - k * DAY }; }
   // 表示用の文字
