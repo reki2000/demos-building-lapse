@@ -79,7 +79,7 @@ ${ground ? `
   if(!gl_FrontFacing&&uCut.w<9e8){ vec3 q=uEye+(vP-uEye)*(uCut.w-dot(uEye,uCut.xyz))/dot(vP-uEye,uCut.xyz);
     if(max(abs(q.x),abs(q.z))<uCutR){ vec3 c=pow(vC,vec3(2.2)); float s=step(.5,fract((q.x+q.y+q.z)*uHatch)); c=mix(c,vec3(.55,.2,.12),.35)*(.62+.1*s)*(vM==12?.8:1.); o=vec4(tone(c),1.); return; } }
   vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.); vec3 C=pow(vC,vec3(2.2)); vec2 uv=vUV; float gloss=0.,spec=0.,lit=0.; float px=length(fwidth(uv));
-  float g=fbm(uv*2.3+3.), big=fbm(vP.xz*.13+vP.y*.17); vec3 T=normalize(abs(N.y)>.98?vec3(1,0,0):cross(vec3(0,1,0),N)); vec3 B=cross(N,T);
+  float g=fbm(uv*2.3+3.), big=vM==1||vM==4||vM==16?fbm(vP.xz*.13+vP.y*.17):0.; vec3 T=normalize(abs(N.y)>.98?vec3(1,0,0):cross(vec3(0,1,0),N)); vec3 B=cross(N,T);
   if(vM==1){ vec2 c=course(uv,.72,.34,.013); C*=.82+.26*c.x+.16*(g-.5); C*=.9+.2*big; C=mix(C,C*.5,c.y*.8); }
   else if(vM==2){ vec2 c=cells(uv*vec2(2.6,3.4)); float fd=clamp(1.-px*3.,0.,1.); C*=mix(.92,.7+.5*c.x,fd); C=mix(C,vec3(.42,.37,.3)*.75,(1.-smoothstep(.04,.14,c.y))*fd*.8); C*=.85+.3*g; }
   else if(vM==19){ vec2 q=uv*vec2(.85,1.1); q.x+=.12*vn(q*2.); vec2 c=cells(q); float fd=clamp(1.-px*1.2,0.,1.); C*=mix(.9,.62+.62*c.x,fd); C*=1.-.72*(1.-smoothstep(.02,.1,c.y))*fd; C*=.78+.44*fbm(uv*3.); }
@@ -102,17 +102,18 @@ ${ground ? `
   else if(vM==20){ C*=.8+.3*g; }
   else if(vM==21){ vec2 id=floor(uv/vec2(3.2,3.8)); float on=vC.r>.95?1.:step(.52,h1(id+floor(vP.xz*.03)*7.+.5)); lit=uNight*on; if(vC.r<=.95) C=mix(C,vec3(1.,.62,.27),lit); }
   else if(vM==22){ if(uBare>0.&&vn(uv*4.)<uBare) discard; C=mix(C,uLeaf.rgb*(.7+.6*g),uLeaf.a); C*=.9+.2*g; }
+  else if(vM==23){ C*=.9+.14*g; C*=1.-.1*smoothstep(.5,.62,fbm(uv*vec2(.5,1.6)+7.)); spec=.12; }
   else C*=.94+.1*g;
 `}
   float nl=max(dot(N,uSun),0.); vec3 off=vP+N*uTexel*1.6;
   float sh=nl>0.?shade(uShadow,uSM*vec4(off,1.),.0011,9):0.; float vis=shade(uVis,uAM*vec4(vP+N*uVisR*.35+vec3(0,uVisR*.12,0),1.),.03,12);
-  float up=N.y*.5+.5; vec3 amb=mix(uGnd,uSkyHi*.95+uAmb,up)*(.34+.66*vis);
-  if(gloss<.5){ C*=1.-.36*uWet*smoothstep(.2,.8,vis); C=mix(C,vec3(.78,.82,.88),smoothstep(.0,.35,uSnow-.55*fbm(vP.xz*.35))*smoothstep(.45,.85,N.y)*smoothstep(.45,.8,vis)); }
+  float fg=1.-exp(-pow(dist*uFog,2.)), up=N.y*.5+.5; vec3 amb=mix(uGnd,uSkyHi*.95+uAmb,up)*(.34+.66*vis);
+  if(gloss<.5){ C*=1.-.36*uWet*smoothstep(.2,.8,vis); if(uSnow>0.) C=mix(C,vec3(.78,.82,.88),smoothstep(.0,.35,uSnow-.55*fbm(vP.xz*.35))*smoothstep(.45,.85,N.y)*smoothstep(.45,.8,vis)); }
   ${ground ? 'if(gloss>.5){ vec3 R=reflect(-V,N); float F=.06+.9*pow(1.-max(dot(N,V),0.),4.); C=mix(C,sky(vec3(R.x,abs(R.y),R.z)),F+.12); }' : ''}
   vec3 L=C*(amb*.66+uSunC*nl*sh);
   if(uNight>0.) for(int i=0;i<uLamps;i++){ vec3 d=uLamp[i].xyz-vP; float q=dot(d,d)/(uLamp[i].w*uLamp[i].w); L+=C*vec3(1.,.6,.27)*uNight*1.5*exp(-q*2.5)*(.35+.65*max(dot(N,normalize(d)),0.)); }
   ${ground ? '' : `vec3 H=normalize(V+uSun); if(spec>0.) L+=spec*(pow(max(dot(N,H),0.),36.)*sh*.64*uSunC+.10*uSkyHi*pow(1.-max(dot(N,V),0.),3.)*vis); if(gloss>1.5) L=C*(.55+.45*vis)+uSunC*pow(max(dot(N,H),0.),220.)*sh*1.2; L=mix(L,C*1.5,lit);`}
-  float fg=1.-exp(-pow(dist*uFog,2.)); L=mix(L,sky(normalize(vec3(-V.x,max(-V.y,.01),-V.z))),clamp(fg,0.,1.));
+  L=mix(L,sky(normalize(vec3(-V.x,max(-V.y,.01),-V.z))),clamp(fg,0.,1.));
   o=vec4(tone(L),1.);
 }`;
 const VS_GROUND = `#version 300 es
@@ -140,7 +141,7 @@ export class Renderer {
     this.p = { main: this.prog(VS(0, 0), FS(false)), depth: this.prog(VS(0, 1), FS_DEPTH), person: this.prog(VS(1, 0), FS(false)), personD: this.prog(VS(1, 1), FS_DEPTH), ground: this.prog(VS_GROUND, FS(true)), sky: this.prog(VS_SKY, FS_SKY), fall: this.prog(VS_SKY, FS_FALL) };
     this.quad = gl.createVertexArray(); gl.bindVertexArray(this.quad); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const mob = Math.min(screen.width, screen.height) < 700;
-    this.sm = this.target(mob ? 2048 : 4096); this.am = this.target(1024);
+    this.sm = this.target(mob ? 2048 : 4096); this.st = this.target(mob ? 2048 : 4096); this.am = this.target(1024); this.held = null; // st: 動かない部材だけの影
     this.stat = this.vao(); this.dynV = this.vao(); this.makePerson(); this.lastShadow = null;
     gl.enable(gl.DEPTH_TEST);
   }
@@ -187,16 +188,23 @@ export class Renderer {
   retime() {
     const gl = this.gl, p = this.plan, tm = new Float32Array(p.mesh.nv * 6), ix = new Uint32Array(p.mesh.ni); let k = 0;
     const els = p.els.slice().sort((a, b) => a.t0 - b.t0); this.starts = []; this.counts = [];
+    // 動いている区間 [始まり, 終わり, それまでの最も遅い終わり]
+    p.busy = []; for (const e of p.els) { if (e.t0 > -1e11) p.busy.push([e.t0, e.t1]); if (e.tr < 1e11) p.busy.push([e.tr, e.tr]); } p.busy.sort((a, b) => a[0] - b[0]); let far = -1e15; for (const q of p.busy) q[2] = far = Math.max(far, q[1]); this.held = null;
     for (const e of els) { const h = [e.t0, e.t1, e.tr].map(v => Math.floor(v / 4096)), q = [...h, e.t0 - h[0] * 4096, e.t1 - h[1] * 4096, e.tr - h[2] * 4096]; for (let i = e.v0; i < e.v1; i++) tm.set(q, i * 6); ix.set(p.mesh.idx.subarray(e.i0, e.i1), k); k += e.i1 - e.i0; this.starts.push(e.t0); this.counts.push(k); }
     gl.bindVertexArray(this.stat.v); this.stat.b.time ||= gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.stat.b.time); gl.bufferData(gl.ARRAY_BUFFER, tm, gl.STATIC_DRAW); for (const j of [0, 1]) { gl.enableVertexAttribArray(5 + j); gl.vertexAttribPointer(5 + j, 3, gl.FLOAT, false, 24, j * 12); }
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); gl.bindVertexArray(null); this.lastShadow = null;
   }
-  drawGeo(prog, t) {
-    const gl = this.gl; gl.useProgram(prog.p); gl.uniform2f(prog.u.uT, Math.floor(t / 4096), t - Math.floor(t / 4096) * 4096);
-    let lo = 0, hi = this.starts.length; while (lo < hi) { const m = (lo + hi) >> 1; this.starts[m] <= t ? lo = m + 1 : hi = m; }
-    gl.bindVertexArray(this.stat.v); if (lo) gl.drawElements(gl.TRIANGLES, this.counts[lo - 1], gl.UNSIGNED_INT, 0);
-    if (this.dynV.n) { gl.bindVertexArray(this.dynV.v); gl.vertexAttrib3f(5, -2e8, -1e8, 2e8); gl.vertexAttrib3f(6, 0, 0, 0); gl.drawElements(gl.TRIANGLES, this.dynV.n, gl.UNSIGNED_INT, 0); }
+  // 前に影を描いてから、部材の増減や据え付け中の動きがあったか
+  moved(t) {
+    const h = this.held, e = this.plan.busy; if (!h || h.t > t) return true; if (h.t === t) return false;
+    let lo = 0, hi = e.length; while (lo < hi) { const m = (lo + hi) >> 1; e[m][0] < t ? lo = m + 1 : hi = m; } return lo > 0 && e[lo - 1][2] >= h.t;
   }
+  drawStatic(prog, t) {
+    const gl = this.gl; gl.useProgram(prog.p); gl.uniform2f(prog.u.uT, Math.floor(t / 4096), t - Math.floor(t / 4096) * 4096); const n = this.upto(t); gl.bindVertexArray(this.stat.v); if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, 0);
+  }
+  upto(t) { let lo = 0, hi = this.starts.length; while (lo < hi) { const m = (lo + hi) >> 1; this.starts[m] <= t ? lo = m + 1 : hi = m; } return lo ? this.counts[lo - 1] : 0; }
+  drawDyn(prog) { const gl = this.gl; if (!this.dynV.n) return; gl.useProgram(prog.p); gl.uniform2f(prog.u.uT, 0, 0); gl.bindVertexArray(this.dynV.v); gl.vertexAttrib3f(5, -2e8, -1e8, 2e8); gl.vertexAttrib3f(6, 0, 0, 0); gl.drawElements(gl.TRIANGLES, this.dynV.n, gl.UNSIGNED_INT, 0); }
+  drawGeo(prog, t) { this.drawStatic(prog, t); this.drawDyn(prog); }
   drawPeople(prog) { const gl = this.gl; if (!this.np) return; gl.useProgram(prog.p); gl.bindVertexArray(this.person.v); gl.drawElementsInstanced(gl.TRIANGLES, this.person.n, gl.UNSIGNED_INT, 0, this.np); }
   camera(c) {
     const asp = this.canvas.width / this.canvas.height, cp = Math.cos(c.pitch), d = [Math.sin(c.yaw) * cp, Math.sin(c.pitch), Math.cos(c.yaw) * cp], fov = c.fov || .6, dist = c.dist * Math.max(1, 1.25 / asp);
@@ -216,13 +224,19 @@ export class Renderer {
     const gl = this.gl, M = this.plan.meta, env = M.env; this.resize(); this.camera(cam);
     this.fill(this.dynV, this.dyn, gl.DYNAMIC_DRAW); this.np = np; gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferData(gl.ARRAY_BUFFER, people.subarray(0, np * 12), gl.DYNAMIC_DRAW);
     const R = M.size * 1.02, H = M.height, ctr = [0, H * .35, 0], sun = air.dir, SR = Math.hypot(R, H * .5);
-    const SM = mat4.mul(mat4.ortho(SR, SR, .1, SR * 4), mat4.look(add(ctr, mul(sun, SR * 2)), ctr)), AM = mat4.mul(mat4.ortho(R, R, .1, H * 1.6 + 60), mat4.look([0, H * 1.4 + 10, 0], [0, 0, 0], [0, 0, -1]));
-    const cp = cut ? cut : [0, 0, 0, 9e9];
-    for (const [tg, m] of [[this.sm, SM], [this.am, AM]]) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, tg.fb); gl.viewport(0, 0, tg.size, tg.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
-      for (const [q, f] of [[this.p.depth, () => this.drawGeo(this.p.depth, t)], [this.p.personD, () => tg === this.sm && this.drawPeople(this.p.personD)]]) { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, m); gl.uniform4fv(q.u.uCut, cp); gl.uniform1f(q.u.uCutR, M.cutR || 1e6); f(); }
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-    }
+    const cp = cut ? cut : [0, 0, 0, 9e9], key = cp.join(), h0 = this.held, turn = h0 ? Math.hypot(...sun.map((v, i) => v - h0.sun[i])) : 9; this.tick = (this.tick || 0) + 1;
+    // 建物の影は、部材が動いたか太陽が回ったときだけ描き直す。動いている間も数コマに一度でよい。
+    const wait = this.tick - (h0?.tick ?? -99), fresh = !h0 || h0.key !== key || turn > .05 || h0.t > t || t - h0.t > 60 && wait >= 2 && this.moved(t) || wait >= 4 && (turn > .0008 || this.moved(t));
+    const sh = (tg, m, f) => { gl.bindFramebuffer(gl.FRAMEBUFFER, tg.fb); gl.viewport(0, 0, tg.size, tg.size); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); for (const q of [this.p.depth, this.p.personD]) { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.uVP, false, m); gl.uniform4fv(q.u.uCut, cp); gl.uniform1f(q.u.uCutR, M.cutR || 1e6); } f(); gl.disable(gl.POLYGON_OFFSET_FILL); };
+    if (fresh) {
+      const SM = mat4.mul(mat4.ortho(SR, SR, .1, SR * 4), mat4.look(add(ctr, mul(sun, SR * 2)), ctr)), AM = mat4.mul(mat4.ortho(R, R, .1, H * 1.6 + 60), mat4.look([0, H * 1.4 + 10, 0], [0, 0, 0], [0, 0, -1])), geo = !h0 || h0.key !== key || h0.t > t || this.moved(t);
+      sh(this.st, SM, () => { gl.clear(gl.DEPTH_BUFFER_BIT); this.drawStatic(this.p.depth, t); }); if (geo) sh(this.am, AM, () => { gl.clear(gl.DEPTH_BUFFER_BIT); this.drawStatic(this.p.depth, t); });
+      this.held = { t, key, sun: sun.slice(), tick: this.tick, SM, AM };
+    } else if (h0.t < t && !this.moved(t)) h0.t = t;
+    const { SM, AM } = this.held;
+    // 人・荷・重機の影だけを毎コマ重ねる
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.st.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sm.fb); gl.blitFramebuffer(0, 0, this.st.size, this.st.size, 0, 0, this.sm.size, this.sm.size, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    sh(this.sm, SM, () => { this.drawDyn(this.p.depth); this.drawPeople(this.p.personD); });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.sm.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.am.tex);
     const lamps = new Float32Array(32); this.plan.lamps.forEach((l, i) => lamps.set(l, i * 4));
@@ -234,7 +248,6 @@ export class Renderer {
     const g = this.p.ground; gl.useProgram(g.p); gl.uniform3f(g.u.uG, cam.target[0], cam.target[2], M.size * 14 + cam.dist * 3);
     const pits = this.plan.pits.slice(0, 16), pa = new Float32Array(64); pits.forEach((p, i) => pa.set(p, i * 4)); gl.uniform4fv(g.u.uPit, pa); gl.uniform1i(g.u.uPits, pits.length); gl.uniform2fv(g.u.uRing, this.plan.ring || [0, 0]);
     gl.uniform4fv(g.u.uSite, env.site); gl.uniform3fv(g.u.uG1, lin(env.g1)); gl.uniform3fv(g.u.uG2, lin(env.g2)); gl.uniform3fv(g.u.uDirt, lin(env.dirt)); gl.uniform4fv(g.u.uStream, env.stream || [0, 0, 0, 0]); gl.uniform1i(g.u.uCity, env.city ? 1 : 0);
-    gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (cut) {
       // 切断面が隣の部材の同一面に負けないよう、裏面を後からわずかに手前へ描く
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); this.drawGeo(this.p.main, t);
@@ -242,6 +255,7 @@ export class Renderer {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.CULL_FACE);
     } else this.drawGeo(this.p.main, t);
     this.drawPeople(this.p.person);
+    gl.useProgram(g.p); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const s = this.p.sky; gl.useProgram(s.p); gl.uniform3fv(s.u.uF, this.cam.f); gl.uniform3fv(s.u.uR, this.cam.r); gl.uniform3fv(s.u.uU, this.cam.u); gl.uniform1f(s.u.uCloud, air.cloud); gl.uniform1f(s.u.uStars, air.stars); gl.uniform3fv(s.u.uCloudC, air.cc); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (air.rain + air.snow + air.dust > .01) { const f = this.p.fall, k = 1 - air.night * .72; gl.useProgram(f.p); gl.uniform1f(f.u.uClock, clock % 1000); gl.uniform1f(f.u.uAsp, this.canvas.width / this.canvas.height); gl.uniform4f(f.u.uFall, air.rain, air.snow, air.dust, 0); gl.uniform3fv(f.u.uTint, (air.dust ? [.8, .62, .4] : air.snow ? [.96, .97, 1] : [.78, .84, .9]).map(v => v * k)); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); }
     gl.bindVertexArray(null);

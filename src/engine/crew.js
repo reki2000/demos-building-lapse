@@ -5,8 +5,8 @@ import { MAT, clamp, mix, rand } from './geom.js';
 import { Sky } from './sky.js';
 export const WALK = 1.4;
 const LOADED = 1.1, LADDER = 3, LIFT = .8, WOOD = MAT.wood[0], LONG = new Set([WOOD, MAT.steel[0], MAT.metal[0]]);
-const HEAVY = new Set(['ashlar', 'rubble', 'brick', 'concrete', 'soil', 'mega', 'plaster', 'ishigaki'].map(k => MAT[k][0]));
-const HOIST = { tower: 3, crawler: 2, tread: .9, gin: .8 };
+const HEAVY = new Set(['ashlar', 'marble', 'rubble', 'brick', 'concrete', 'soil', 'mega', 'plaster', 'ishigaki'].map(k => MAT[k][0]));
+const HOIST = { tower: 3, crawler: 2, tread: .9, gin: .8, steam: 1.6 };
 export const plen = l => { let s = 0; for (let i = 1; i < l.length; i++) s += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1], l[i][2] - l[i - 1][2]); return s; };
 
 class Heap { // 早く手が空く順
@@ -20,7 +20,7 @@ export function around(R, a, b) {
   const [x0, x1, z0, z1] = R, W = x1 - x0, D = z1 - z0, P = 2 * (W + D);
   const on = ([x, , z]) => { const cx = clamp(x, x0, x1), cz = clamp(z, z0, z1), d = [cz - z0, x1 - cx, z1 - cz, cx - x0], m = Math.min(...d), i = d.indexOf(m); return i === 0 ? cx - x0 : i === 1 ? W + cz - z0 : i === 2 ? W + D + x1 - cx : 2 * W + D + z1 - cz; };
   const at = s => { s = (s % P + P) % P; return s < W ? [x0 + s, 0, z0] : s < W + D ? [x1, 0, z0 + s - W] : s < 2 * W + D ? [x1 - (s - W - D), 0, z1] : [x0, 0, z1 - (s - 2 * W - D)]; };
-  const sa = on(a), sb = on(b), f = ((sb - sa) % P + P) % P, dir = f <= P / 2 ? 1 : -1, L = dir > 0 ? f : P - f, out = [at(sa)];
+  const sa = on(a), sb = on(b), f = ((sb - sa) % P + P) % P, av = R.avoid && ((on(R.avoid) - sa) % P + P) % P, dir = (av ? av > f : f <= P / 2) ? 1 : -1, L = dir > 0 ? f : P - f, out = [at(sa)];
   const cs = [0, W, W + D, 2 * W + D].map(c => ((dir * (c - sa)) % P + P) % P).filter(d => d > .01 && d < L - .01).sort((p, q) => p - q);
   for (const d of cs) out.push(at(sa + dir * d)); out.push(at(sb)); return out;
 }
@@ -58,7 +58,7 @@ function prepare(plan) { // 日程によらない部材の性質
 
 // 使う搬入路。pts は資材置き場 → 現場の向き。
 export function haulFor(plan, p, e) {
-  const cache = p.hs ||= (() => { let l = plan.hauls.filter(h => h.kind !== 'truck' && h.during.includes(p.id)); if (!l.length) l = plan.hauls.filter(h => h.kind !== 'truck' && h.mat !== 'soil'); return l.map(h => ({ h, far: Math.hypot(h.path[0][0], h.path[0][2]) >= Math.hypot(h.path.at(-1)[0], h.path.at(-1)[2]) ? h.path : h.path.slice().reverse() })); })();
+  const cache = p.hs ||= (() => { let l = plan.hauls.filter(h => h.kind !== 'truck' && h.during.includes(p.id)); if (!l.length) l = plan.hauls.filter(h => h.kind !== 'truck' && h.mat !== 'soil'); return l.map(h => ({ h, far: h.fwd || Math.hypot(h.path[0][0], h.path[0][2]) >= Math.hypot(h.path.at(-1)[0], h.path.at(-1)[2]) ? h.path : h.path.slice().reverse() })); })();
   let best, bs = 1e9; for (const q of cache) { const s = q.far.at(-1), d = Math.hypot(s[0] - e.c[0], s[2] - e.c[2]) + ((q.h.mat === 'wood') === (e.mat === WOOD) ? 0 : 1e4); if (d < bs) { bs = d; best = q; } }
   return best;
 }
@@ -89,7 +89,7 @@ export function assign(plan) {
   const pickCrane = (v, day) => {
     const e = v.e; let best;
     for (const k of cranes) {
-      if (day < k.d0 - 1e-9 || day >= k.d1 || k.serves && !k.serves.includes(v.p.id)) continue; const mach = k.type === 'excavator' || k.type === 'rig';
+      if (k.move && day >= k.d0) [k.x, k.z] = k.move(day); if (day < k.d0 - 1e-9 || day >= k.d1 || k.serves && !k.serves.includes(v.p.id)) continue; const mach = k.type === 'excavator' || k.type === 'rig';
       if (mach) { if ((k.type === 'excavator') === (!v.add && !!e.soil) && (!best || k.free < best.free)) best = k; continue; }
       if (e.virtual || !v.add || e.soil || e.tag === 'scaffold' || e.hi[1] < 2.2 || e.vol < .1 || best && (best.type === 'rig' || best.type === 'excavator')) continue;
       const d = Math.hypot(e.c[0] - k.x, e.c[2] - k.z), base = typeof k.base === 'function' ? k.base(day) : k.base || 0;
@@ -98,7 +98,7 @@ export function assign(plan) {
     return best;
   };
   // 揚重機が混んでいて、人手で運べる重さなら待たずに担ぎ上げる
-  const crane = (v, low) => { const k = pickCrane(v, v.key); return k && HOIST[k.type] && k.free + 9 + v.e.hi[1] / HOIST[k.type] > low + 20 && v.e.wt < (k.type === 'tower' ? .3 : 2) && v.e.lo[1] < 40 ? null : k; };
+  const crane = (v, low) => { const k = pickCrane(v, v.key); if (k?.move) [k.x, k.z] = k.move(v.key); return k && HOIST[k.type] && k.free + 9 + v.e.hi[1] / HOIST[k.type] > low + 20 && v.e.wt < (k.type === 'tower' ? .3 : 2) && v.e.lo[1] < 40 ? null : k; };
   const take = m => { const l = []; for (let i = 0; i < m && heap.a.length; i++) l.push(heap.pop()); return l; };
   for (const v of evs) {
     const p = v.p, e = v.e; let low = Math.max(last, sky.clock(v.key));
@@ -113,12 +113,12 @@ export function assign(plan) {
       } else {
         const q = haulFor(plan, p, e), h = q.h, far = q.far, sled = h.kind === 'sledge', cart = h.kind === 'cart', m = sled ? h.team || 12 : cart ? 2 : e.team;
         const up = plan.ramp && p.ramp !== false && e.lo[1] > 1.2 ? plan.ramp(v.key, e) : null, goal = k ? [k.yard[0], 0, k.yard[1]] : [e.c[0], 0, e.c[2]], tail = up ? [...up, [e.c[0], up.at(-1)[1], e.c[2]]] : [...around(plan.foot, far.at(-1), goal), goal];
-        const L = plen([...far, ...tail]) + (k || up ? 0 : Math.abs(e.lo[1]) * vert), out = L / LOADED, back = L / WALK, g = take(m); let free = 0; for (const w of g) { const f = w.free + (w.yard && w.yard !== far[0] ? Math.hypot(w.yard[0] - far[0][0], w.yard[2] - far[0][2]) / WALK : 0); if (f > free) free = f; w.yard = far[0]; }
+        const L = plen([...far, ...tail]) + (k?.path ? plen([...k.path, goal]) : (k?.yy || 0) * 1.6) + (k || up ? 0 : Math.abs(e.lo[1]) * vert), out = L / LOADED, back = L / WALK, g = take(m); let free = 0; for (const w of g) { const f = w.free + (w.yard && w.yard !== far[0] ? Math.hypot(w.yard[0] - far[0][0], w.yard[2] - far[0][2]) / WALK : 0); if (f > free) free = f; w.yard = far[0]; }
         const gap = sled ? m * .5 + 6 : cart ? 6 : 2.4;
         const tr = { e, add: v.add, far, up, goal, kind: h.kind, m: g.length, p, k, seed: (e.id || 0) * 7 + j * 3 + (v.add ? 0 : 1) };
         if (k) {
           const ss = setters.slice().sort((a, b) => a.free - b.free).slice(0, 2), dy = Math.max(3, e.hi[1]), hv = HOIST[k.type], ho = 5 + dy / hv + 4, hs = slot(h, gap, Math.max(free + 3, k.free - out - 2, low - ho - out - 2, ss[1].free - out - 2), 3, Math.max(out + 3 + back, out + 2 + ho + work + 2 + dy / hv * .5)) + out + 2; c = hs + ho; end = c + Math.min(work, 150); k.free = end + 2 + dy / hv * .5;
-          k.lifts.push({ t0: hs, tc: c, t1: end, tf: k.free, e, base: typeof k.base === 'function' ? k.base(v.key) : k.base || 0 }); tr.T = [hs - 5 - out, hs - 2 - out, hs - 2, hs + 1, hs + 1 + back];
+          k.lifts.push({ t0: hs, tc: c, t1: end, tf: k.free, e, at: [k.x, k.z], base: typeof k.base === 'function' ? k.base(v.key) : k.base || 0 }); tr.T = [hs - 5 - out, hs - 2 - out, hs - 2, hs + 1, hs + 1 + back];
           end = c + work; ss.forEach((w, i) => { w.jobs.push({ t: Math.max(w.free, hs), end, tr: { e, set: true, p, seed: tr.seed + 11, m: 2, T: [hs, hs, hs, end, end] }, i }); w.free = Math.max(w.free, end); });
         } else if (v.add) { c = slot(h, gap, Math.max(free + 3, low - out), 3, out + work + back) + out; end = c + work; tr.T = [c - out - 3, c - out, c, end, end + back]; }
         else { const o2 = L / WALK; end = c = slot(h, gap, Math.max(free, low - o2 - work), 0, o2 + work + L / LOADED) + o2 + work; tr.T = [c - work - o2, c - work - o2, c - work, c, c + L / LOADED]; }

@@ -67,7 +67,7 @@ export default () => {
   const w = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'noki', 'kari'];
   p.hauls.push({ kind: 'sledge', n: 3, team: 16, path: [[-80, 0, 52], [-44, 0, 28], [-26, 0, 22]], during: ['ishi'], load: '#9a9382', mat: 'rubble', speed: 1.8 }, { kind: 'carry', n: 8, long: true, path: [[-38, 0, -12], [-29, 0, 2], [-24, 0, 10]], during: w.concat('ashi', 'kaitai'), load: '#b28a57', mat: 'wood' }, { kind: 'carry', n: 9, path: [[40, 0, -12], [30, 0, 2], [24, 0, 12]], during: ['kawara', 'shita', 'kabe'], load: '#777e84' }, { kind: 'carry', n: 14, path: [[23, 0, 8], [36, 0, 26], [58, 0, 40]], during: ['nawa'], load: '#85694a', mat: 'soil' });
   const lift = t => { let b = base + .3; for (let l = 0; l < 6; l++) if (t > p.at(['f' + l, .35])) b = F[l][2] + .08; return b; };
-  p.cranes.push(...[-1, 1].map(s => ({ type: 'gin', x: s * 26, z: 6, h: 19, reach: 12, from: ['ishi', 0], to: ['kari', 0], yard: [s * 32, 12], load: '#9a9382' })), ...[-1, 1].map(s => ({ type: 'gin', x: s * 2.4, z: -1, h: 9, reach: 13, base: lift, from: ['kari', .1], to: ['noki', .5], load: '#b28a57', mat: 'wood', yard: [s * 4, 14] })));
+  p.cranes.push(...[-1, 1].map(s => ({ type: 'gin', x: s * 26, z: 6, h: 19, reach: 12, from: ['ishi', 0], to: ['kari', 0], yard: [s * 32, 12], load: '#9a9382' })), ...[-1, 1].map(s => ({ type: 'gin', x: s * 2.4, z: -1, h: 9, reach: 13, base: lift, from: ['kari', .1], to: ['noki', .5], load: '#b28a57', mat: 'wood', yard: [s * 5, 11.4], yy: 14.9 })));
   p.meta.done = '白漆喰総塗籠の大天守が完成';
   return p.finish();
 };

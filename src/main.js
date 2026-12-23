@@ -1,7 +1,7 @@
 import { Renderer } from './engine/gl.js';
 import { Actors } from './engine/actors.js';
 import { clamp } from './engine/geom.js';
-const LIST = [['tower', '石の塔'], ['house', '木骨造住宅'], ['mill', '水車小屋'], ['cathedral', 'ゴシック大聖堂'], ['pyramid', '大ピラミッド'], ['colosseum', 'コロッセウム'], ['castle', '天守'], ['skyscraper', '超高層ビル']];
+const LIST = [['tower', '石の塔'], ['house', '木骨造住宅'], ['mill', '水車小屋'], ['cathedral', 'ゴシック大聖堂'], ['pyramid', '大ピラミッド'], ['colosseum', 'コロッセウム'], ['castle', '天守'], ['pagoda', '五重塔'], ['parthenon', 'パルテノン神殿'], ['aqueduct', '水道橋'], ['eiffel', 'エッフェル塔'], ['skyscraper', '超高層ビル']];
 // 1× は人が実際に歩き、運ぶ速さ
 const SPEEDS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608], DAY = 86400;
 const label = v => v < 256 ? `${v}×` : `${v.toLocaleString()}×（${v <= DAY / 90 ? `1日${Math.round(DAY / v / 60)}分` : v < DAY ? `1日${(DAY / v).toFixed(DAY / v < 10 ? 1 : 0)}秒` : `1秒${v < DAY * 10 ? (v / DAY).toFixed(1) : Math.round(v / DAY)}日`}）`;
@@ -102,7 +102,7 @@ function pick() { const l = actors.where.map((w, i) => w && w.state === 'carry' 
 $('follow').onclick = () => { if (follow >= 0) return home(); follow = pick(); if (follow < 0) return; const w = actors.where[follow]; cam.target = [w.x, w.y + 1.2, w.z]; cam.dist = 13; cam.pitch = .3; press('follow', true); };
 const WHAT = { carry: '運搬中', walk: '移動中', work: '作業中', wait: '待機中', prep: '下ごしらえ中' };
 function chase(dt) {
-  const w = follow >= 0 && actors.where[follow]; $('who').hidden = !w; if (!w) return; const g = [w.x, w.y + 1.2, w.z], d = Math.hypot(...g.map((v, i) => v - cam.target[i])), f = d > 25 ? 1 : 1 - Math.exp(-dt * (4 + speed)); cam.target = cam.target.map((v, i) => v + (g[i] - v) * f);
+  const w = follow >= 0 && actors.where[follow]; $('who').hidden = !w; if (!w) return; const g = [w.x, w.y + 1.2, w.z], d = Math.hypot(...g.map((v, i) => v - cam.target[i])), f = d > 25 ? 1 : 1 - Math.exp(-dt * (4 + speed)); cam.target = d < .01 ? g : cam.target.map((v, i) => v + (g[i] - v) * f);
   $('who').textContent = WHAT[w.state] + (w.tr ? `：${w.tr.p.name}` : w.state === 'carry' ? '：小運搬' : ''); const q = [w.x, w.y + 2.1, w.z]; R.camera(cam); const s = R.project(q); $('who').style.transform = `translate(${s[0] * cv.clientWidth}px,${s[1] * cv.clientHeight}px) translate(-50%,-100%)`;
 }
 let last = 0;
@@ -112,6 +112,9 @@ function staged(dt) {
   if (!steady()) { held.k = -1; return t; } const k = Math.max(0, plan.sky.when(t).d.k - 1); held.s += dt; if (held.k < 0 || held.s > 2.5 || k < held.k) { held.k = k; held.s = 0; }
   const w = plan.sky.days[held.k].win[0]; return w ? Math.min(t, w[0] + 2400 + held.s * 12) : t;
 }
+// 一時停止中に何も変わらなければ描き直さない
+let shown = '';
+const still_ = () => { const k = playing || t < plan.total === false ? '' : [t, cut, tags, follow, R.quality, cv.clientWidth, cv.clientHeight, plan.workers, kind, cam.yaw, cam.pitch, cam.dist, ...cam.target].join(); if (k && k === shown) return true; shown = k; return false; };
 function draw(dt) {
   const st = steady(); R.dyn.reset(); plan.sky.air_ = plan.sky.air(t, st); actors.step(staged(dt), dt, R.dyn); clock += dt; const c = plan.meta.cut, side = (c[0] ? Math.cos(cam.yaw) : Math.sin(cam.yaw)) < 0 ? -1 : 1; // カメラ側を切り取る
   chase(dt);
@@ -124,7 +127,7 @@ function frame(now) {
   glide(dt); idle += dt; if (spin && idle > 2.5) cam.yaw += dt * .035 * Math.min(1, idle - 2.5);
   // 重い端末では内部解像度を下げる
   slow = slow * .95 + (raw > .034 ? 1 : 0) * .05; if (slow > .8 && R.quality > .5 && !window.__fixed) { R.quality = Math.max(.5, R.quality * .85); slow = 0; }
-  draw(playing || t >= plan.total ? dt : 0); ui();
+  if (still_()) return; draw(playing || t >= plan.total ? dt : 0); ui();
 }
 window.__construct = { get plan() { return plan; }, get t() { return t; }, get cam() { return cam; }, get actors() { return actors; }, seek: f => seek(f * plan.total), play: setPlay, draw, set spin(v) { spin = v; }, setCut(v) { cut = v; press('cut', v); } };
 if (R) { R.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('GPUとの接続が切れました。再読み込みしてください。'); }); route(); requestAnimationFrame(frame); }
