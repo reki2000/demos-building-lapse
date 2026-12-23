@@ -1,6 +1,8 @@
 import { Renderer } from './engine/gl.js';
 import { Actors } from './engine/actors.js';
 import { clamp } from './engine/geom.js';
+import { Bgm } from './engine/bgm.js';
+import { MUSIC } from './music.js';
 const LIST = [['tower', '石の塔'], ['house', '木骨造住宅'], ['mill', '水車小屋'], ['cathedral', 'ゴシック大聖堂'], ['pyramid', '大ピラミッド'], ['colosseum', 'コロッセウム'], ['castle', '天守'], ['pagoda', '五重塔'], ['parthenon', 'パルテノン神殿'], ['aqueduct', '水道橋'], ['eiffel', 'エッフェル塔'], ['skyscraper', '超高層ビル']];
 // 1× は人が実際に歩き、運ぶ速さ
 const SPEEDS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608], DAY = 86400;
@@ -16,7 +18,7 @@ for (const [id, name] of LIST) { const b = document.createElement('button'); b.t
 const press = (id, v) => $(id).setAttribute('aria-pressed', v);
 const home = () => { const c = plan.meta.cam; cam = { ...c, target: c.target.slice() }; follow = -1; press('follow', false); };
 async function load(id) {
-  const me = ++loadId; kind = id; $('msg').hidden = false; $('msg').textContent = '読み込み中';
+  const me = ++loadId; kind = id; bgm.cue(id); tune(); $('msg').hidden = false; $('msg').textContent = '読み込み中';
   for (const b of $('tabs').children) { const on = b.dataset.id === id; b.setAttribute('aria-current', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   try {
     const m = await import(`./buildings/${id}.js`); await new Promise(r => setTimeout(r, 20)); if (me !== loadId) return;
@@ -89,6 +91,14 @@ $('speed').append(...SPEEDS.map(v => new Option(label(v), v, v === speed, v === 
 $('cut').onclick = () => press('cut', cut = !cut); $('spin').onclick = () => press('spin', spin = !spin); $('tags').onclick = () => { press('tags', tags = !tags); $('labels').hidden = !tags; }; $('home').onclick = home; $('grab').onclick = () => { press('grab', grab = !grab); cv.classList.toggle('grab', grab); }; press('spin', spin);
 $('hush').onclick = () => { press('hush', hush = !hush); ui(true); };
 $('chart').onclick = () => { const h = $('gantt').hidden = !$('gantt').hidden; $('chart').setAttribute('aria-expanded', !h); ui(true); };
+// 曲。ブラウザの決まりで、最初の操作があるまで音は出ない
+const saved = k => { try { return localStorage.getItem(k); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 保存できない環境 */ } };
+const vol0 = saved('bgm-volume'), bgm = new Bgm(saved('bgm') !== 'off', clamp(vol0 === null || isNaN(+vol0) ? .6 : +vol0, 0, 1), () => tune());
+function tune() { const m = MUSIC[kind]; press('bgm', bgm.sounding); if (m) $('bgm').title = `「${m.title}」${m.style}`; }
+$('volume').value = bgm.vol * 100; $('volume').oninput = e => { bgm.volume(e.target.value / 100); save('bgm-volume', bgm.vol); };
+$('bgm').onclick = () => { if (bgm.sounding) { bgm.stop(); save('bgm', 'off'); } else { bgm.on = true; save('bgm', 'on'); bgm.start(); } };
+for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, e => { if (bgm.on && !bgm.sounding && !e.target.closest?.('#bgm')) bgm.start(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => bgm.hide(document.hidden));
 const app = $('app'), fs = () => document.fullscreenElement || document.webkitFullscreenElement;
 $('full').onclick = async () => { try { fs() ? await (document.exitFullscreen || document.webkitExitFullscreen).call(document) : await (app.requestFullscreen || app.webkitRequestFullscreen).call(app); } catch { $('full').title = 'このブラウザでは全画面表示を使えません'; } };
 for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, () => { $('full').textContent = fs() ? '全画面を終了' : '全画面'; });
@@ -129,5 +139,5 @@ function frame(now) {
   slow = slow * .95 + (raw > .034 ? 1 : 0) * .05; if (slow > .8 && R.quality > .5 && !window.__fixed) { R.quality = Math.max(.5, R.quality * .85); slow = 0; }
   if (still_()) return; draw(playing || t >= plan.total ? dt : 0); ui();
 }
-window.__construct = { get plan() { return plan; }, get t() { return t; }, get cam() { return cam; }, get actors() { return actors; }, seek: f => seek(f * plan.total), play: setPlay, draw, set spin(v) { spin = v; }, setCut(v) { cut = v; press('cut', v); } };
+window.__construct = { get plan() { return plan; }, get t() { return t; }, get cam() { return cam; }, get actors() { return actors; }, bgm, seek: f => seek(f * plan.total), play: setPlay, draw, set spin(v) { spin = v; }, setCut(v) { cut = v; press('cut', v); } };
 if (R) { R.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('GPUとの接続が切れました。再読み込みしてください。'); }); route(); requestAnimationFrame(frame); }

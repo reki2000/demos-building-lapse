@@ -1,1 +1,1 @@
-{"type":"module","private":true,"scripts":{"test":"node tests/plan-check.mjs","start":"python3 -m http.server 8000 -d src"}}
+{"type":"module","private":true,"scripts":{"test":"node tests/music-check.mjs && node tests/plan-check.mjs","start":"python3 -m http.server 8000 -d src"}}
