@@ -57,12 +57,23 @@ function crew(d) { const b = plan.meta.crew, n = clamp(actors.n + d * Math.max(1
 
 const drag = { p: new Map(), seek: false };
 const cv = $('world');
+// 平行移動。指やカーソルの下の地面が、そのままついてくる量だけ動かす。
+let grab = false; const keys = new Set();
+function pan(x, y) {
+  if (follow >= 0) { follow = -1; press('follow', false); } if (spin) press('spin', spin = false); idle = 0;
+  const w = cv.clientWidth, h = cv.clientHeight, s = cam.dist * Math.max(1, 1.25 * h / w) * 2 * Math.tan((cam.fov || .6) / 2) / h, c = Math.cos(cam.yaw), d = Math.sin(cam.yaw), v = y / Math.max(.28, Math.sin(cam.pitch)), L = plan.meta.size * 1.6;
+  cam.target[0] = clamp(cam.target[0] - (x * c + v * d) * s, -L, L); cam.target[2] = clamp(cam.target[2] - (-x * d + v * c) * s, -L, L);
+}
+// 矢印・WASDで移動、Q/Eで上下
+const MOVE = { ArrowLeft: [1, 0], KeyA: [1, 0], ArrowRight: [-1, 0], KeyD: [-1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], KeyE: [0, 0, 1], KeyQ: [0, 0, -1] };
+function glide(dt) { for (const k of keys) { const [x, y, z] = MOVE[k], v = cv.clientHeight * .7 * dt; if (z) { pan(0, 0); cam.target[1] = clamp(cam.target[1] + z * cam.dist * .4 * dt, 0, plan.meta.height); } else pan(x * v, y * v * Math.max(.28, Math.sin(cam.pitch))); } }
+addEventListener('keydown', e => { if (!cam || !MOVE[e.code] || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT)$/.test(document.activeElement?.tagName)) return; e.preventDefault(); keys.add(e.code); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag.p.set(e.pointerId, [e.clientX, e.clientY]); idle = 0; });
 cv.addEventListener('pointermove', e => {
   const q = drag.p.get(e.pointerId); if (!q || !cam) return; const n = [e.clientX, e.clientY], dx = n[0] - q[0], dy = n[1] - q[1]; idle = 0;
-  const pan = (x, y) => { const s = cam.dist * .62 / cv.clientHeight, c = Math.cos(cam.yaw), d = Math.sin(cam.yaw); cam.target[0] -= (x * c + y * d * .8) * s; cam.target[2] -= (-x * d + y * c * .8) * s; const L = plan.meta.size * 1.3; cam.target[0] = clamp(cam.target[0], -L, L); cam.target[2] = clamp(cam.target[2], -L, L); };
   if (drag.p.size === 2) { const o = [...drag.p].find(([id]) => id !== e.pointerId)[1], a = Math.hypot(q[0] - o[0], q[1] - o[1]), b = Math.hypot(n[0] - o[0], n[1] - o[1]); if (a > 5 && b > 5) zoom(a / b); pan(dx / 2, dy / 2); }
-  else if (e.shiftKey || e.buttons === 2) pan(dx, dy); else { cam.yaw -= dx * .006; cam.pitch = clamp(cam.pitch + dy * .005, .03, 1.5); }
+  else if (grab || e.shiftKey || e.buttons & 6) pan(dx, dy); else { cam.yaw -= dx * .006; cam.pitch = clamp(cam.pitch + dy * .005, .03, 1.5); }
   drag.p.set(e.pointerId, n);
 });
 for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => drag.p.delete(e.pointerId));
@@ -75,7 +86,7 @@ $('play').onclick = toggle; $('reset').onclick = () => { seek(0); setPlay(true);
 $('next').onclick = () => { const s = plan.phases.map(p => p.t0).filter(v => v > t + 1e-3); seek(s.length ? Math.min(...s) + plan.total * 1e-5 : plan.total); };
 $('prev').onclick = () => { const s = plan.phases.map(p => p.t0).filter(v => v < t - plan.total * .008); seek(s.length ? Math.max(...s) + plan.total * 1e-5 : 0); };
 $('speed').append(...SPEEDS.map(v => new Option(label(v), v, v === speed, v === speed))); $('speed').onchange = e => { speed = +e.target.value; ui(true); }; $('plus').onclick = () => crew(1); $('minus').onclick = () => crew(-1);
-$('cut').onclick = () => press('cut', cut = !cut); $('spin').onclick = () => press('spin', spin = !spin); $('tags').onclick = () => { press('tags', tags = !tags); $('labels').hidden = !tags; }; $('home').onclick = home; press('spin', spin);
+$('cut').onclick = () => press('cut', cut = !cut); $('spin').onclick = () => press('spin', spin = !spin); $('tags').onclick = () => { press('tags', tags = !tags); $('labels').hidden = !tags; }; $('home').onclick = home; $('grab').onclick = () => { press('grab', grab = !grab); cv.classList.toggle('grab', grab); }; press('spin', spin);
 $('hush').onclick = () => { press('hush', hush = !hush); ui(true); };
 $('chart').onclick = () => { const h = $('gantt').hidden = !$('gantt').hidden; $('chart').setAttribute('aria-expanded', !h); ui(true); };
 const app = $('app'), fs = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -110,7 +121,7 @@ function draw(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (!plan || !$('msg').hidden || R.gl.isContextLost()) return; const dt = Math.min(.25, raw);
   if (playing && t < plan.total) { const o = skipping() ? plan.sky.off(t) : null; t = Math.min(plan.total, o ? Math.max(t, o.b - 299) : 1e15, t + dt * pace()); if (t >= plan.total) ui(true); }
-  idle += dt; if (spin && idle > 2.5) cam.yaw += dt * .035 * Math.min(1, idle - 2.5);
+  glide(dt); idle += dt; if (spin && idle > 2.5) cam.yaw += dt * .035 * Math.min(1, idle - 2.5);
   // 重い端末では内部解像度を下げる
   slow = slow * .95 + (raw > .034 ? 1 : 0) * .05; if (slow > .8 && R.quality > .5 && !window.__fixed) { R.quality = Math.max(.5, R.quality * .85); slow = 0; }
   draw(playing || t >= plan.total ? dt : 0); ui();
