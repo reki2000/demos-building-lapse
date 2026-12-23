@@ -4,7 +4,7 @@ export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const len = a => Math.hypot(a[0], a[1], a[2]);
+export const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 export const norm = a => mul(a, 1 / (len(a) || 1));
 export const mix = (a, b, f) => a + (b - a) * f;
 export const lerp = (a, b, f) => [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)];
@@ -40,7 +40,7 @@ export const MAT = {
   brick: [5, '#a9614a'], kawara: [6, '#6d747a'], slate: [7, '#5d6674'], concrete: [8, '#aaa9a3'], steel: [9, '#8b4a38'],
   glass: [10, '#7fa3b5'], ground: [11, '#8b9a62'], soil: [12, '#8d6f4d'], water: [13, '#4b8797'], stained: [14, '#5577aa'],
   tile: [15, '#b4614a'], mega: [16, '#cfb789'], metal: [17, '#8b9296'], cloth: [18, '#e6dcc4'], ishigaki: [19, '#a09a8c'], asphalt: [20, '#55585a'],
-  lamp: [21, '#3d4c55'], leaf: [22, '#5a7a3f'],
+  lamp: [21, '#3d4c55'], leaf: [22, '#5a7a3f'], marble: [23, '#e4dac4'],
 };
 const rgbCache = new Map();
 export function rgb(hex) {
@@ -49,6 +49,7 @@ export function rgb(hex) {
   return c;
 }
 
+const SIDES = [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7]; // 直方体の6面
 export class Mesh {
   constructor(cap = 4096) { this.nv = 0; this.ni = 0; this.cap = 0; this.icap = 0; this.grow(cap); this.growI(cap * 2); this.drop = 0; this.base = 0; }
   grow(n) {
@@ -86,10 +87,25 @@ export class Mesh {
     for (let i = 1; i < pts.length - 1; i++) this.tri(s, s + i, s + i + 1);
   }
   // 8 頂点: 下面 4 点を周回順、続けて上面 4 点。
+  // 毎コマ数千回呼ぶので、配列を作らずに face() と同じ結果を書き込む。
   hex(p, c, m, axis) {
-    let o = [0, 0, 0]; for (const q of p) o = add(o, q); o = mul(o, .125);
-    this.face([p[0], p[1], p[2], p[3]], o, c, m, axis); this.face([p[4], p[5], p[6], p[7]], o, c, m, axis);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([p[i], p[j], p[j + 4], p[i + 4]], o, c, m, axis); }
+    let ox = 0, oy = 0, oz = 0; for (let i = 0; i < 8; i++) { ox += p[i][0]; oy += p[i][1]; oz += p[i][2]; } ox /= 8; oy /= 8; oz /= 8;
+    if (this.nv + 24 > this.cap) this.grow(this.nv + 24); this.growI(this.ni + 36); const { pos, nrm, uv, col, aux, idx } = this;
+    for (let q = 0; q < 24; q += 4) {
+      const a = p[SIDES[q]], b = p[SIDES[q + 1]], d = p[SIDES[q + 2]], e = p[SIDES[q + 3]], ux = d[0] - a[0], uy = d[1] - a[1], uz = d[2] - a[2], vx = e[0] - b[0], vy = e[1] - b[1], vz = e[2] - b[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-7) continue;
+      const flip = nx * ((a[0] + b[0] + d[0] + e[0]) / 4 - ox) + ny * ((a[1] + b[1] + d[1] + e[1]) / 4 - oy) + nz * ((a[2] + b[2] + d[2] + e[2]) / 4 - oz) < 0, k = (flip ? -1 : 1) / l; nx *= k; ny *= k; nz *= k;
+      let tx, ty, tz, bx, by, bz;
+      if (axis && Math.abs(axis[0] * nx + axis[1] * ny + axis[2] * nz) < .9) { tx = axis[0]; ty = axis[1]; tz = axis[2]; bx = ny * tz - nz * ty; by = nz * tx - nx * tz; bz = nx * ty - ny * tx; }
+      else if (Math.abs(ny) > .985) { tx = 1; ty = tz = bx = by = 0; bz = 1; }
+      else { const h = Math.sqrt(nx * nx + nz * nz) || 1; tx = nz / h; ty = 0; tz = -nx / h; bx = ny * tz; by = nz * tx - nx * tz; bz = -ny * tx; }
+      const s = this.nv; for (let w = 0; w < 4; w++) {
+        const v = p[SIDES[q + (flip ? 3 - w : w)]], i = this.nv++, x = v[0], y = v[1], z = v[2];
+        pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; nrm[i * 4] = nx * 127; nrm[i * 4 + 1] = ny * 127; nrm[i * 4 + 2] = nz * 127; uv[i * 2] = x * tx + y * ty + z * tz; uv[i * 2 + 1] = x * bx + y * by + z * bz;
+        col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = m; aux[i * 2] = this.drop; aux[i * 2 + 1] = this.base;
+      }
+      const n = this.ni; idx[n] = s; idx[n + 1] = s + 1; idx[n + 2] = s + 2; idx[n + 3] = s; idx[n + 4] = s + 2; idx[n + 5] = s + 3; this.ni += 6;
+    }
   }
   // 凸多角形 pts を d だけ押し出した柱体。
   prism(pts, d, c, m, axis) {
@@ -114,9 +130,9 @@ export class Mesh {
   }
 }
 export function boxPts(c, s, ry = 0) {
-  const [x, y, z] = c, a = s[0] / 2, h = s[1] / 2, b = s[2] / 2, C = Math.cos(ry), S = Math.sin(ry), out = [];
-  for (const yy of [y - h, y + h]) for (const [dx, dz] of [[-a, -b], [a, -b], [a, b], [-a, b]]) out.push([x + dx * C + dz * S, yy, z - dx * S + dz * C]);
-  return out;
+  const x = c[0], y = c[1], z = c[2], a = s[0] / 2, h = s[1] / 2, b = s[2] / 2, C = Math.cos(ry), S = Math.sin(ry), aC = a * C, aS = a * S, bC = b * C, bS = b * S, l = y - h, u = y + h;
+  const x0 = x - aC - bS, z0 = z + aS - bC, x1 = x + aC - bS, z1 = z - aS - bC, x2 = x + aC + bS, z2 = z - aS + bC, x3 = x - aC + bS, z3 = z + aS + bC;
+  return [[x0, l, z0], [x1, l, z1], [x2, l, z2], [x3, l, z3], [x0, u, z0], [x1, u, z1], [x2, u, z2], [x3, u, z3]];
 }
 // 幅 w (水平方向)・せい h の角材。
 export function beamPts(a, b, w, h = w) {

@@ -3,7 +3,7 @@ import { add, mul, rand } from '../engine/geom.js';
 import { SKY, yard, tree } from './common.js';
 export default () => {
   const A = 94, B = 78, N = 80, tr = '#d9c9a6', P2 = Math.PI * 2;
-  const p = new Plan({ id: 'colosseum', name: 'コロッセウム', sub: 'ローマ · フラウィウス円形闘技場 · 西暦70年代着工', spec: '長径 188 m · 短径 156 m · 高さ 48 m · 約5万人', start: 'ネロの人工湖を干して着工', size: 128, height: 52, crew: 260, month: 3, climate: 'rome', multi: 2, era: 'old', cam: { yaw: .5, pitch: .47, dist: 285, target: [0, 12, 0] }, env: { ...SKY.warm, sun: [.6, .6, .55], site: [0, 0, 100, 86], g1: '#7d8246', g2: '#a59a5c', dirt: '#b39c70' }, cut: [2, 0] });
+  const p = new Plan({ id: 'colosseum', name: 'コロッセウム', sub: 'ローマ · フラウィウス円形闘技場 · 西暦70年代着工', spec: '長径 188 m · 短径 156 m · 高さ 48 m · 約5万人', start: 'ネロの人工湖を干して着工', size: 128, height: 52, crew: 260, month: 3, climate: 'rome', multi: 2, foot: [-97, 97, -81, 81], era: 'old', cam: { yaw: .5, pitch: .47, dist: 285, target: [0, 12, 0] }, env: { ...SKY.warm, sun: [.6, .6, .55], site: [0, 0, 100, 86], g1: '#7d8246', g2: '#a59a5c', dirt: '#b39c70' }, cut: [2, 0] });
   // 楕円の外周から d だけ内側、角度 a の点
   const q = (a, d) => [(A - d) * Math.cos(a), (B - d) * Math.sin(a)], v = (a, d, y) => { const c = q(a, d); return [c[0], y, c[1]]; }, ang = i => i / N * P2;
   const wedge = (m, a0, a1, d0, d1, y0, y1, o = {}) => p.hex(m, [v(a0, d0, o.b0 ?? y0), v(a1, d0, o.b0 ?? y0), v(a1, d1, o.b1 ?? y0), v(a0, d1, o.b1 ?? y0), v(a0, d0, y1), v(a1, d0, y1), v(a1, d1, o.t1 ?? y1), v(a0, d1, o.t1 ?? y1)], o);

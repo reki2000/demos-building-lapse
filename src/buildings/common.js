@@ -23,12 +23,12 @@ export const tree = (p, x, z, s = 1) => p.group({ anchor: true, walk: false }, (
 });
 // 作業小屋と資材置き場
 export function yard(p, name, x, z, kind) {
-  p.place(name, x, z); const o = { anchor: true, walk: false };
+  const f = x < 0 ? -1 : 1; p.place(name, x, z); const o = { anchor: true, walk: false };
   p.group(o, () => {
     for (const [dx, dz] of [[-2, -1.5], [2, -1.5], [2, 1.5], [-2, 1.5]]) p.box('wood', [x + dx, 1.2, z + dz], [.18, 2.4, .18]);
     p.hex('wood', [[x - 2.5, 2.3, z - 2], [x + 2.5, 2.3, z - 2], [x + 2.5, 2.3, z + 2], [x - 2.5, 2.3, z + 2], [x - 2.5, 3.3, z - .05], [x + 2.5, 3.3, z - .05], [x + 2.5, 3.3, z + .05], [x - 2.5, 3.3, z + .05]], { c: '#8c7450' });
     const m = { stone: ['ashlar', '#c6b797'], wood: ['wood', '#b08655'], tile: ['tile', '#ab6248'], brick: ['brick', '#a45e48'], lime: ['plaster', '#e6dfcd'], iron: ['metal', '#5b6063'], slate: ['slate', '#5a6472'], glass: ['stained', '#6688aa'] }[kind];
-    for (let i = 0; i < 6; i++) kind === 'wood' ? p.box(m[0], [x + 3.6 + (i % 3) * .35, .2 + Math.floor(i / 3) * .3, z], [.3, .3, 4.2], { c: m[1] }) : p.box(m[0], [x + 3.4 + (i % 3) * .85, .3 + Math.floor(i / 3) * .55, z + (i % 2) * .3], [.75, .55, .9], { c: m[1] });
+    for (let i = 0; i < 6; i++) kind === 'wood' ? p.box(m[0], [x + f * (3.6 + (i % 3) * .35), .2 + Math.floor(i / 3) * .3, z], [.3, .3, 4.2], { c: m[1] }) : p.box(m[0], [x + f * (3.4 + (i % 3) * .85), .3 + Math.floor(i / 3) * .55, z + (i % 2) * .3], [.75, .55, .9], { c: m[1] });
   });
 }
 export { clamp };

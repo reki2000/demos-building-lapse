@@ -161,6 +161,28 @@ export class Plan {
     for (const e of here) if (e.block && e.lo[1] < y + 1.5 && e.hi[1] > y + .4) return -EVER;
     return y;
   }
+  // 鉛直線 (x, z) が部材の面を横切る高さ。偶数番目が下面、奇数番目が上面。
+  hits(e, x, z) { x += 1.37e-4; z += 2.71e-4; // 稜線ちょうどを避ける
+    const { idx, pos } = this.mesh, out = [];
+    for (let i = e.i0; i < e.i1; i += 3) {
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ax = pos[a] - x, az = pos[a + 2] - z, bx = pos[b] - x, bz = pos[b + 2] - z, cx = pos[c] - x, cz = pos[c + 2] - z, u = bx * cz - bz * cx, v = cx * az - cz * ax, w = ax * bz - az * bx, s = u + v + w;
+      if (Math.abs(s) > 1e-9 && (u >= 0 && v >= 0 && w >= 0 || u <= 0 && v <= 0 && w <= 0)) out.push((u * pos[a + 1] + v * pos[b + 1] + w * pos[c + 1]) / s);
+    }
+    return out.length > 1 ? out.sort((p, q) => p - q) : out;
+  }
+  column(x, z) { return this.grid.get(Math.floor((x + this.gr) / this.gs) * this.gn + Math.floor((z + this.gr) / this.gs)) || []; }
+  // (x, z) の y0〜y1 を塞いでいる部材の天端。なければ null。
+  solid(x, z, y0, y1, t, skip) {
+    let top = null;
+    for (const e of this.column(x, z)) if (e.block && e !== skip && x > e.lo[0] && x < e.hi[0] && z > e.lo[2] && z < e.hi[2] && e.lo[1] < y1 && e.hi[1] > y0 && (top === null || e.hi[1] > top) && t >= e.t1 && t < e.tr) { const h = this.hits(e, x, z); for (let i = 1; i < h.length; i += 2) if (h[i - 1] < y1 && h[i] > y0) { top = Math.max(top ?? -1e9, h[i]); } }
+    return top;
+  }
+  // 屋根・壁の天端・ヴォールトなど、床ではないが立てる面
+  perch(x, z, y0, y1, t, skip) {
+    let y = -EVER;
+    for (const e of this.column(x, z)) if (e !== skip && e.block && x > e.lo[0] && x < e.hi[0] && z > e.lo[2] && z < e.hi[2] && e.hi[1] > y && e.lo[1] < y1 && t >= e.t1 && t < e.tr && Math.min(e.hi[0] - e.lo[0], e.hi[2] - e.lo[2]) > .25) for (const h of this.hits(e, x, z)) if (h > y && h <= y1 && h >= y0) y = h;
+    return y > -900 && this.solid(x, z, y + .5, y + 1.5, t) === null ? y : -EVER;
+  }
   inPit(x, z) { if (this.ring && (x / this.ring[0]) ** 2 + (z / this.ring[1]) ** 2 < 1) return true; return this.pits.some(p => x > p[0] && x < p[1] && z > p[2] && z < p[3]); }
 }
 const add3 = (p, o, s) => [p[0] + o[0] * s, p[1] + o[1] * s];
