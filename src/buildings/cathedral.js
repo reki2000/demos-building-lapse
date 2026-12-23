@@ -2,7 +2,7 @@ import { Plan } from '../engine/plan.js';
 import { add, mul } from '../engine/geom.js';
 import { SKY, yard, tree, wall } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'cathedral', name: 'ゴシック大聖堂', sub: '13世紀北フランス風 · 三廊式・双塔', spec: '全長 90 m · ヴォールト高 24 m · 尖塔 72 m', start: '工事は内陣から西へ進む', size: 74, height: 74, crew: 120, month: 4, pace: 14, days: 16, era: 'old', cam: { yaw: .7, pitch: .3, dist: 176, target: [0, 27, 0] }, env: { ...SKY.temperate, sun: [.7, .62, .36], site: [0, 0, 32, 54], g1: '#4f6b35', g2: '#7b8a48', dirt: '#9c8763' }, cut: [0, 0] });
+  const p = new Plan({ id: 'cathedral', name: 'ゴシック大聖堂', sub: '13世紀北フランス風 · 三廊式・双塔', spec: '全長 90 m · ヴォールト高 24 m · 尖塔 72 m', start: '工事は内陣から西へ進む', size: 74, height: 74, crew: 120, month: 4, era: 'old', cam: { yaw: .7, pitch: .3, dist: 176, target: [0, 27, 0] }, env: { ...SKY.temperate, sun: [.7, .62, .36], site: [0, 0, 32, 54], g1: '#4f6b35', g2: '#7b8a48', dirt: '#9c8763' }, cut: [0, 0] });
   const NX = 6.3, AX = 13, B = 6.4, st = '#cbbd9f';
   // 柱間線: 身廊6間 → 交差部 → 内陣3間 (西 = +Z)
   const zN = [30, 23.6, 17.2, 10.8, 4.4, -2, -8.4], zT = -21, zC = [-21, -27.4, -33.8, -40.2];

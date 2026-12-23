@@ -1,7 +1,7 @@
 import { Plan } from '../engine/plan.js';
 import { SKY, yard, tree, wall } from './common.js';
 export default () => {
-  const p = new Plan({ id: 'house', name: '木骨造住宅', sub: '16世紀風のハーフティンバー · 2階建て', spec: '間口 8.4 m · 奥行 7.2 m · 棟高 10.1 m', start: '4月着工', size: 19, height: 13, crew: 14, month: 4, days: 8, era: 'old', cam: { yaw: .62, pitch: .32, dist: 32, target: [0, 4, 0] }, env: { ...SKY.temperate, sun: [.5, .62, .62], site: [0, 0, 9, 8], g1: '#5b7a38', g2: '#87954f', dirt: '#a18a63' }, cut: [0, 6] });
+  const p = new Plan({ id: 'house', name: '木骨造住宅', sub: '16世紀風のハーフティンバー · 2階建て', spec: '間口 8.4 m · 奥行 7.2 m · 棟高 10.1 m', start: '4月着工', size: 19, height: 13, crew: 14, month: 4, era: 'old', cam: { yaw: .62, pitch: .32, dist: 32, target: [0, 4, 0] }, env: { ...SKY.temperate, sun: [.5, .62, .62], site: [0, 0, 9, 8], g1: '#5b7a38', g2: '#87954f', dirt: '#a18a63' }, cut: [0, 6] });
   const X = 4.2, Z = 3.2, Z2 = 3.6, w = .2, xs = [-4.1, -2.05, 0, 2.05, 4.1], zs = [-1, 0, 1].map(i => i), oak = '#7a5232', ch = { x: 2.05 + 1.0, z: -1.15 };
   yard(p, '木工場（刻み・仮組み）', -12, 3, 'wood'); yard(p, 'れんが・瓦窯', 11.5, -6, 'tile'); yard(p, '石と石灰', -11.5, -7, 'lime');
   for (const [x, z, s] of [[-19, -12, 1.3], [-22, 6, 1.1], [18, -15, 1.4], [21, 5, 1.2], [3, -20, 1.5], [16, 17, .9]]) tree(p, x, z, s);

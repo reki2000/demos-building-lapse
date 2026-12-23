@@ -21,6 +21,6 @@ for (const n of names) {
   for (const q of p.phases) if (!E.some(e => e.ph === q || e.rm === q.id) && !p.dyns.length && !q.fixed) errs.push('空の工程 ' + q.id);
   for (const w of p.men) for (const j of w.jobs) { const o = j.end < p.total && p.sky.off(j.end - .5) || j.t > 0 && p.sky.off(j.t + .5); if (o) { errs.push(`作業時間外の仕事 ${j.tr.p.id} ${j.t | 0}`); break; } }
   if (p.els.some(e => e.tr < e.t1 && e.tr < EVER)) errs.push('取付前に撤去される部材: ' + [...new Set(p.els.filter(e => e.tr < e.t1).map(e => `${e.ph?.id}→${e.rm}`))]);
-  console.log(`${errs.length ? 'NG' : 'OK'} ${n}: 部材 ${E.length}, 工程 ${p.phases.length}, 頂点 ${p.mesh.nv}, 工期 ${(p.workdays / 365).toFixed(2)}年, 代表日 ${p.sky.when(p.total).d.k + 1}日, 作業 ${(p.sky.worked(p.total) / 3600).toFixed(0)}時間`); for (const e of errs) console.log('   ' + e); bad += errs.length;
+  console.log(`${errs.length ? 'NG' : 'OK'} ${n}: 部材 ${E.length}, 工程 ${p.phases.length}, 頂点 ${p.mesh.nv}, 工期 ${(p.workdays / 365).toFixed(2)}年, 竣工まで ${p.sky.when(p.total).d.k + 1}日 (日程 ${Math.round(p.workdays)}日), 作業 ${(p.sky.worked(p.total) / 3600).toFixed(0)}時間`); for (const e of errs) console.log('   ' + e); bad += errs.length;
 }
 process.exit(bad ? 1 : 0);

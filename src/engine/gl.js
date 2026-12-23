@@ -2,10 +2,10 @@
 import { Mesh, mat4, norm, sub, cross, mul, add, clamp } from './geom.js';
 
 const PLACE = `
-uniform float uT;
-bool place(inout vec3 p, vec3 tm, vec2 aux){
-  if(uT<tm.x||uT>=tm.z) return false;
-  float k=clamp((uT-tm.x)/max(tm.y-tm.x,1e-6),0.,1.);
+uniform vec2 uT; // 秒は32bitに収まらないので 4096秒単位と端数に分ける
+bool place(inout vec3 p, vec3 hi, vec3 lo, vec2 aux){
+  vec3 d=(uT.x-hi)*4096.+(uT.y-lo); if(d.x<0.||d.z>=0.) return false;
+  float k=clamp(d.x/max(d.x-d.y,1e-3),0.,1.);
   if(aux.x>0.){ float q=1.-k; p.y+=q*q*aux.x; } else p.y=aux.y+(p.y-aux.y)*k;
   return true;
 }`;
@@ -24,11 +24,11 @@ void person(inout vec3 p, inout vec3 n, float part){
 const VS = (person, depth) => `#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aCol; layout(location=4) in vec2 aAux;
-${person ? PERSON : 'layout(location=5) in vec3 aTime;' + PLACE}
+${person ? PERSON : 'layout(location=5) in vec3 aHi; layout(location=6) in vec3 aLo;' + PLACE}
 uniform mat4 uVP; out vec3 vP;
 ${depth ? '' : 'out vec3 vN; out vec2 vUV; out vec3 vC; flat out int vM;'}
 void main(){ vec3 p=aPos,n=aNrm.xyz;
-${person ? 'person(p,n,aAux.x);' : 'if(!place(p,aTime,aAux)){ gl_Position=vec4(2.,2.,2.,1.); return; }'}
+${person ? 'person(p,n,aAux.x);' : 'if(!place(p,aHi,aLo,aAux)){ gl_Position=vec4(2.,2.,2.,1.); return; }'}
 vP=p; ${depth ? '' : `vN=n; vUV=aUV; vC=aCol.rgb; vM=int(aCol.a*255.+.5);${person ? 'vC=aAux.y==1.?iCol.rgb:aAux.y==2.?iCol.rgb*.45:aAux.y==3.?vec3(iCol.a,iCol.a*.86,iCol.a*.5):aCol.rgb; vM=0;' : ''}`}
 gl_Position=uVP*vec4(p,1.); }`;
 const CUT = `uniform vec4 uCut; uniform float uCutR; void cut(vec3 p){ if(dot(p,uCut.xyz)>uCut.w&&max(abs(p.x),abs(p.z))<uCutR) discard; }`;
@@ -185,17 +185,17 @@ export class Renderer {
   load(plan) { this.plan = plan; const gl = this.gl; this.fill(this.stat, plan.mesh, gl.STATIC_DRAW); this.retime(); }
   // 日程の変更時は時刻と描画順だけ送り直す。
   retime() {
-    const gl = this.gl, p = this.plan, tm = new Float32Array(p.mesh.nv * 3), ix = new Uint32Array(p.mesh.ni); let k = 0;
+    const gl = this.gl, p = this.plan, tm = new Float32Array(p.mesh.nv * 6), ix = new Uint32Array(p.mesh.ni); let k = 0;
     const els = p.els.slice().sort((a, b) => a.t0 - b.t0); this.starts = []; this.counts = [];
-    for (const e of els) { for (let i = e.v0; i < e.v1; i++) { tm[i * 3] = e.t0; tm[i * 3 + 1] = e.t1; tm[i * 3 + 2] = e.tr; } ix.set(p.mesh.idx.subarray(e.i0, e.i1), k); k += e.i1 - e.i0; this.starts.push(e.t0); this.counts.push(k); }
-    gl.bindVertexArray(this.stat.v); this.stat.b.time ||= gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.stat.b.time); gl.bufferData(gl.ARRAY_BUFFER, tm, gl.STATIC_DRAW); gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 3, gl.FLOAT, false, 0, 0);
+    for (const e of els) { const h = [e.t0, e.t1, e.tr].map(v => Math.floor(v / 4096)), q = [...h, e.t0 - h[0] * 4096, e.t1 - h[1] * 4096, e.tr - h[2] * 4096]; for (let i = e.v0; i < e.v1; i++) tm.set(q, i * 6); ix.set(p.mesh.idx.subarray(e.i0, e.i1), k); k += e.i1 - e.i0; this.starts.push(e.t0); this.counts.push(k); }
+    gl.bindVertexArray(this.stat.v); this.stat.b.time ||= gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.stat.b.time); gl.bufferData(gl.ARRAY_BUFFER, tm, gl.STATIC_DRAW); for (const j of [0, 1]) { gl.enableVertexAttribArray(5 + j); gl.vertexAttribPointer(5 + j, 3, gl.FLOAT, false, 24, j * 12); }
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); gl.bindVertexArray(null); this.lastShadow = null;
   }
   drawGeo(prog, t) {
-    const gl = this.gl; gl.useProgram(prog.p); gl.uniform1f(prog.u.uT, t);
+    const gl = this.gl; gl.useProgram(prog.p); gl.uniform2f(prog.u.uT, Math.floor(t / 4096), t - Math.floor(t / 4096) * 4096);
     let lo = 0, hi = this.starts.length; while (lo < hi) { const m = (lo + hi) >> 1; this.starts[m] <= t ? lo = m + 1 : hi = m; }
     gl.bindVertexArray(this.stat.v); if (lo) gl.drawElements(gl.TRIANGLES, this.counts[lo - 1], gl.UNSIGNED_INT, 0);
-    if (this.dynV.n) { gl.bindVertexArray(this.dynV.v); gl.disableVertexAttribArray(5); gl.vertexAttrib3f(5, -2e9, -1e9, 2e9); gl.drawElements(gl.TRIANGLES, this.dynV.n, gl.UNSIGNED_INT, 0); }
+    if (this.dynV.n) { gl.bindVertexArray(this.dynV.v); gl.vertexAttrib3f(5, -2e8, -1e8, 2e8); gl.vertexAttrib3f(6, 0, 0, 0); gl.drawElements(gl.TRIANGLES, this.dynV.n, gl.UNSIGNED_INT, 0); }
   }
   drawPeople(prog) { const gl = this.gl; if (!this.np) return; gl.useProgram(prog.p); gl.bindVertexArray(this.person.v); gl.drawElementsInstanced(gl.TRIANGLES, this.person.n, gl.UNSIGNED_INT, 0, this.np); }
   camera(c) {

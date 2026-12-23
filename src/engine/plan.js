@@ -4,7 +4,7 @@
 import { Mesh, MAT, rgb, rand, add, sub, mul, norm, lerp, boxPts, beamPts, clamp } from './geom.js';
 import { assign } from './crew.js';
 import { lodge } from './site.js';
-export const EVER = 1e9;
+export const EVER = 1e12;
 
 export class Plan {
   constructor(meta) {
@@ -15,7 +15,7 @@ export class Plan {
   phase(id, name, note, days, o = {}) {
     if (this.byId[id]) throw Error('duplicate phase ' + id);
     const prev = this.phases.at(-1);
-    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, at: o.at, ramp: o.ramp, rest: o.rest, closed: o.closed, tasks: [], idx: this.phases.length };
+    const ph = { id, name, note, days, from: o.from || (prev ? [[prev.id, 1, 0]] : []), par: o.par || 6, crew: o.crew ?? 1, fixed: !!o.fixed, at: o.at, ramp: o.ramp,  tasks: [], idx: this.phases.length };
     this.phases.push(ph); this.byId[id] = ph; this.cur = ph; return ph;
   }
   in(id) { this.cur = this.byId[id]; return this; }

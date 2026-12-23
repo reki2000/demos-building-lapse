@@ -81,10 +81,10 @@ export function assign(plan) {
   // 同じ道を行く組どうしの間隔を空ける
   // pre 秒前に始まり post 秒後に終わる仕事が、作業時間の内に収まる枠を探す
   const sky = plan.sky = new Sky(plan);
-  // 暦の進みに合わせた最早時刻。代表日が工期の全体に均等に散るようにし、余る時間は据え付けの手間に充てる。
-  const goal = (plan.meta.days || 10) * 9 * 3600, D0 = plan.total; let cal = 0, skip = 0;
-  for (const p of plan.phases) { let q = 0; for (const v of evs) if (v.p === p && v.e && !v.e.virtual) q += v.e.trips * v.e.team; const par = plan.phases.filter(o => !o.fixed && o.d0 < p.d1 && o.d1 > p.d0).reduce((s, o) => s + Math.max(0, Math.min(o.d1, p.d1) - Math.max(o.d0, p.d0)), 0) / (p.d1 - p.d0) || 1; p.pace = clamp(goal * (p.d1 - p.d0) / D0 * N * .42 / par / (q || 1) / 7, 1, plan.meta.pace || 30); }
-  const slot = (h, w, d, pre, post) => { let i = Math.ceil(Math.max(0, d) / w - 1e-6); for (;;) { while (h.slots.has(i)) i++; const a = i * w - pre, b = sky.fit(a, pre + post, cal); if (b <= a + 1e-6) break; i = Math.max(i + 1, Math.ceil((b + pre) / w - 1e-6)); } h.slots.add(i); return i * w; };
+  // 仕事は日程の日が来てから始める。部材一つは多数の石や材の代表なので、余る時間は据え付けの手間に充てる。
+  const capable = N * (lifting ? .2 : .36);
+  for (const p of plan.phases) { let q = 0; for (const v of evs) if (v.p === p && v.e && !v.e.virtual) q += v.e.trips * v.e.team; const par = plan.phases.filter(o => !o.fixed && o.d0 < p.d1 && o.d1 > p.d0).reduce((s, o) => s + Math.max(0, Math.min(o.d1, p.d1) - Math.max(o.d0, p.d0)), 0) / (p.d1 - p.d0) || 1; p.pace = clamp((p.d1 - p.d0) * 9 * 3600 * capable / par / (q || 1) / 8, 1, 900); }
+  const slot = (h, w, d, pre, post) => { let i = Math.ceil(Math.max(0, d) / w - 1e-6); for (;;) { while (h.slots.has(i)) i++; const a = i * w - pre, b = sky.fit(a, pre + post); if (b <= a + 1e-6) break; i = Math.max(i + 1, Math.ceil((b + pre) / w - 1e-6)); } h.slots.add(i); return i * w; };
   let last = 0;
   const pickCrane = (v, day) => {
     const e = v.e; let best;
@@ -101,15 +101,15 @@ export function assign(plan) {
   const crane = (v, low) => { const k = pickCrane(v, v.key); return k && HOIST[k.type] && k.free + 9 + v.e.hi[1] / HOIST[k.type] > low + 20 && v.e.wt < (k.type === 'tower' ? .3 : 2) && v.e.lo[1] < 40 ? null : k; };
   const take = m => { const l = []; for (let i = 0; i < m && heap.a.length; i++) l.push(heap.pop()); return l; };
   for (const v of evs) {
-    const p = v.p, e = v.e; let low = last; cal = v.key; low = Math.max(low, sky.clock(goal * (v.key - skip) / D0, cal));
+    const p = v.p, e = v.e; let low = Math.max(last, sky.clock(v.key));
     for (const [id, f] of p.from) if (f > .999) low = Math.max(low, plan.byId[id].s1);
-    if (v.rest) { p.s0 = Math.min(p.s0, low); skip += p.d1 - p.d0; if (!p.rest && !evs.some(o => o.e && o.key > p.d0 + .01 && o.key < p.d1 - .01)) sky.shut(Math.max(low, ...men.map(w => w.free)) + 120, p.name, p.closed, (p.d0 + p.d1) / 2); p.s1 = Math.max(p.s1, p.rest ? low + p.rest : sky.morrow(low, p.d1) - 60); continue; }
+    if (v.rest) { p.s0 = Math.min(p.s0, low); const from = Math.max(low, ...men.map(w => w.free)) + 120, to = from + (p.d1 - p.d0 - .5) * 86400; if (!p.at && !evs.some(o => o.e && o.key > p.d0 + .01 && o.key < p.d1 - .01)) sky.shut(from, to, p.name); p.s1 = Math.max(p.s1, to); continue; }
     if (v.add) for (const f of e.under) if (f.s1 > low && f.key <= v.key) low = f.s1; if (!v.add && e.ph) low = Math.max(low, e.s1 + 1);
     const n = e.trips, work = (4 + Math.min(6, Math.cbrt(e.vol) * 1.5)) * p.pace, k = crane(v, low); let c0, c1 = 0;
     for (let j = 0; j < n; j++) {
       let c, end;
       if (k && !HOIST[k.type]) { // 掘削機・杭打機
-        const d = (k.type === 'rig' ? 14 : 5) * Math.min(6, p.pace), s = sky.fit(Math.max(k.free, low - (v.add ? 0 : d)), d, cal); c = v.add ? s : s + d; end = s + d; k.free = end; k.lifts.push({ t0: s, t1: end, e, dig: true });
+        const d = (k.type === 'rig' ? 14 : 5) * Math.min(90, p.pace), s = sky.fit(Math.max(k.free, low - (v.add ? 0 : d)), d); c = v.add ? s : s + d; end = s + d; k.free = end; k.lifts.push({ t0: s, t1: end, e, dig: true });
       } else {
         const q = haulFor(plan, p, e), h = q.h, far = q.far, sled = h.kind === 'sledge', cart = h.kind === 'cart', m = sled ? h.team || 12 : cart ? 2 : e.team;
         const up = plan.ramp && p.ramp !== false && e.lo[1] > 1.2 ? plan.ramp(v.key, e) : null, goal = k ? [k.yard[0], 0, k.yard[1]] : [e.c[0], 0, e.c[2]], tail = up ? [...up, [e.c[0], up.at(-1)[1], e.c[2]]] : [...around(plan.foot, far.at(-1), goal), goal];
@@ -117,9 +117,9 @@ export function assign(plan) {
         const gap = sled ? m * .5 + 6 : cart ? 6 : 2.4;
         const tr = { e, add: v.add, far, up, goal, kind: h.kind, m: g.length, p, k, seed: (e.id || 0) * 7 + j * 3 + (v.add ? 0 : 1) };
         if (k) {
-          const dy = Math.max(3, e.hi[1]), hv = HOIST[k.type], ho = 5 + dy / hv + 4, hs = slot(h, gap, Math.max(free + 3, k.free - out - 2, low - ho - out - 2), 3, Math.max(out + 3 + back, out + 2 + ho + work + 2 + dy / hv * .5)) + out + 2; c = hs + ho; end = c + work; k.free = end + 2 + dy / hv * .5;
+          const ss = setters.slice().sort((a, b) => a.free - b.free).slice(0, 2), dy = Math.max(3, e.hi[1]), hv = HOIST[k.type], ho = 5 + dy / hv + 4, hs = slot(h, gap, Math.max(free + 3, k.free - out - 2, low - ho - out - 2, ss[1].free - out - 2), 3, Math.max(out + 3 + back, out + 2 + ho + work + 2 + dy / hv * .5)) + out + 2; c = hs + ho; end = c + Math.min(work, 150); k.free = end + 2 + dy / hv * .5;
           k.lifts.push({ t0: hs, tc: c, t1: end, tf: k.free, e, base: typeof k.base === 'function' ? k.base(v.key) : k.base || 0 }); tr.T = [hs - 5 - out, hs - 2 - out, hs - 2, hs + 1, hs + 1 + back];
-          const ss = setters.slice().sort((a, b) => a.free - b.free).slice(0, 2); ss.forEach((w, i) => { w.jobs.push({ t: Math.max(w.free, hs), end, tr: { e, set: true, p, seed: tr.seed + 11, m: 2, T: [hs, hs, hs, end, end] }, i }); w.free = Math.max(w.free, end); });
+          end = c + work; ss.forEach((w, i) => { w.jobs.push({ t: Math.max(w.free, hs), end, tr: { e, set: true, p, seed: tr.seed + 11, m: 2, T: [hs, hs, hs, end, end] }, i }); w.free = Math.max(w.free, end); });
         } else if (v.add) { c = slot(h, gap, Math.max(free + 3, low - out), 3, out + work + back) + out; end = c + work; tr.T = [c - out - 3, c - out, c, end, end + back]; }
         else { const o2 = L / WALK; end = c = slot(h, gap, Math.max(free, low - o2 - work), 0, o2 + work + L / LOADED) + o2 + work; tr.T = [c - work - o2, c - work - o2, c - work, c, c + L / LOADED]; }
         g.forEach((w, i) => { w.jobs.push({ t: tr.T[0], end: tr.T[4], tr, i }); w.free = tr.T[4]; heap.push(w); });
