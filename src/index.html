@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Construct — 建築タイムラプス 8作品</title>
-<meta name="description" content="石の塔から超高層ビルまで、8つの建物が建つ工程をWebGLで再生する建築タイムラプス。">
+<title>Construct — 建築タイムラプス 12作品</title>
+<meta name="description" content="石の塔から超高層ビルまで、12の建物が建つ工程をWebGLで再生する建築タイムラプス。">
 <link rel="stylesheet" href="main.css">
 </head>
 <body>
@@ -35,6 +35,7 @@
       <button id="prev" title="前の工程へ">前の工程</button><button id="next" title="次の工程へ">次の工程</button>
       <label>速度 <select id="speed" title="1×は人が実際に歩き、運ぶ速さ"></select></label>
       <button id="hush" aria-pressed="true" title="無人になる夜と荒天を1024×以上で送る">夜を早送り</button>
+      <span class="tune"><button id="bgm" aria-pressed="false">音楽</button><input id="volume" type="range" min="0" max="100" value="60" aria-label="音楽の音量"></span>
       <span class="crew">人数 <button id="minus" aria-label="人数を減らす">−</button><b id="crew"></b><button id="plus" aria-label="人数を増やす">＋</button></span>
       <span class="stat" id="stat"></span>
     </div>
