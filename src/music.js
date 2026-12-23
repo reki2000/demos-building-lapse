@@ -41,7 +41,7 @@ export const MUSIC = {
     low: P('brass', .15, -.25, 'd3+a3:4 | c3+g3:4 | f3+c4:4 | d3+a3:4 | f3+c4:4 | bb2+f3:4 | c3+g3:2 a2+e3 | d3+a3:4'),
     lyre: P('harp', .45, .3, arp(ch('Dm C F Dm F Bb Am Dm'), '0 2 3 2 1 2 3 2', .5)),
     drum: P('drum', .55, 0, 'd2:1 d2:.5 d2 a2:1 d2:1 | d2:1 d2:.5 d2 a2:.5 a2 d2:1') }, form: ['drum', 'drum lyre', 'drum horn low', 'lyre low', 'drum horn low lyre'] },
-  castle: { title: '石垣の月', style: '箏と尺八、都節の音階', bpm: 64, bar: 4, room: .4, vol: .87, parts: {
+  castle: { title: '石垣の月', style: '箏と尺八、都節の音階', bpm: 64, bar: 4, room: .4, vol: .7, parts: {
     koto: P('koto', .5, -.2, 'd4:1 a4:.5 bb4 a4:1 g4 | eb4:1 d4 a3:2 | bb3:1 d4 eb4:.5 g4 eb4:1 | d4:4 | a4:1 bb4 d5:2 | eb5:.5 d5 bb4:1 a4:2 | g4:1 a4:.5 g4 eb4:1 d4 | d4:4'),
     bass: P('koto', .4, -.3, 'd3:2 a3 | d3 a2 | g2 g3 | d3 a3 | d3 d3 | d3 a2 | g2 a2 | d3:4'),
     shaku: P('ney', .32, .25, 'a4:4 | bb4:2 a4 | g4:3 eb4:1 | d4:4 | d5:4 | bb4:2 a4 | g4:2 eb4 | d4:3 -:1'),
