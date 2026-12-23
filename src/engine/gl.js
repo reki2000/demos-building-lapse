@@ -1,5 +1,5 @@
 // WebGL2 レンダラ。静的メッシュは一度だけ転送し、施工状態は頂点シェーダが時刻から判定する。
-import { Mesh, mat4, norm, sub, cross, mul, add, clamp } from './geom.js';
+import { Mesh, boxPts, beamPts, mat4, norm, sub, cross, mul, add, clamp } from './geom.js';
 
 const PLACE = `
 uniform vec2 uT; // 秒は32bitに収まらないので 4096秒単位と端数に分ける
@@ -13,6 +13,7 @@ const PERSON = `
 layout(location=5) in vec4 iPos; layout(location=6) in vec4 iRot; layout(location=7) in vec4 iCol;
 vec3 rx(vec3 p,float y0,float a){ float c=cos(a),s=sin(a); p.y-=y0; p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z); p.y+=y0; return p; }
 void person(inout vec3 p, inout vec3 n, float part){
+  if(part>=5.){ if(abs(iRot.w-part+4.)>.5) p=vec3(0.,1.,0.); part=4.; } // 手道具は右手と一緒に動く
   float ph=iRot.y, pose=iRot.z, sw=sin(ph), a=0.;
   if(part==1.) a=pose==1.||pose==2.?sw*.55:.0; if(part==2.) a=pose==1.||pose==2.?-sw*.55:.0;
   if(part==3.) a=pose==1.?-sw*.5:pose==2.?-1.25:pose==3.?-1.35:pose==4.?0.:-1.05-.55*sw;
@@ -178,6 +179,13 @@ export class Renderer {
     part(0, 3, () => m.cyl([0, 1.68, 0], [0, 1.8, 0], .15, .07, W, 0, 7));
     for (const [id, x] of [[1, -.09], [2, .09]]) part(id, 2, () => m.cyl([x, 0, .01], [x, .88, 0], .07, .09, W, 0, 5));
     for (const [id, x] of [[3, -.24], [4, .24]]) { part(id, 1, () => m.cyl([x, 1.08, 0], [x, 1.44, 0], .055, .065, W, 0, 5)); part(id, 0, () => m.cyl([x, .84, 0], [x, 1.08, 0], .045, .05, skin, 0, 5)); }
+    // 手道具 (1 槌 2 円匙 3 鏝 4 鋸 5 レンチ)。腕を下げた姿勢の手元から描く
+    const wood = [150, 112, 70], iron = [92, 98, 102], H = [.24, .85], b = (c, s, col) => m.hex(boxPts([H[0] + (c[2] || 0), H[1] + c[0], c[1]], s), col, 0), rod = (y0, z0, y1, z1, w, col) => m.hex(beamPts([H[0], H[1] + y0, z0], [H[0], H[1] + y1, z1], w), col, 0);
+    part(5, 0, () => { rod(0, -.08, 0, .34, .04, wood); b([-.02, .36], [.11, .24, .11], iron); });
+    part(6, 0, () => { rod(.3, .27, -.72, -.63, .04, wood); m.hex(beamPts([H[0], H[1] - .7, -.61], [H[0], H[1] - .94, -.83], .24, .04), iron, 0); });
+    part(7, 0, () => { rod(.02, 0, -.12, 0, .04, wood); b([-.24, -.03], [.13, .26, .025], iron); });
+    part(8, 0, () => { b([-.04, 0], [.04, .14, .14], wood); b([-.42, -.01], [.015, .64, .12], [176, 182, 184]); });
+    part(9, 0, () => { b([-.1, .02], [.09, .26, .12], [214, 160, 40]); b([-.27, .04], [.05, .12, .05], iron); b([-.02, -.08], [.06, .07, .16], iron); });
     this.person = this.vao(); this.fill(this.person, m, gl.STATIC_DRAW); gl.bindVertexArray(this.person.v);
     this.inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(5 + i); gl.vertexAttribPointer(5 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(5 + i, 1); }
